@@ -192,7 +192,8 @@
           ...note, id:"melody-" + String(notes.length + 1).padStart(4,"0"),
           pitch:note.pitch - 12, note:midiName(note.pitch - 12),
           startBeat:index * 2, length:1.5, lyric:"", word:"", lyricId:null,
-          role:"INTRO", section:"Intro", sectionRole:"intro",
+          role:"INTRO", section:"Intro", sectionRole:"intro", phraseIndex:null, phraseId:null,
+          syllableIndex:0, wordSyllables:0, stressed:false, importantWord:false,
           motifVariation:"intro-statement", phraseEnd:index === introMotif.length - 1,
           hookPeak:false
         });
@@ -206,7 +207,8 @@
         notes.push({
           ...note, id:"melody-" + String(notes.length + 1).padStart(4,"0"),
           startBeat:beat, length:1.5, lyric:"", word:"", lyricId:null,
-          role:"OUTRO", section:"Outro", sectionRole:"outro",
+          role:"OUTRO", section:"Outro", sectionRole:"outro", phraseIndex:null, phraseId:null,
+          syllableIndex:0, wordSyllables:0, stressed:false, importantWord:false,
           motifVariation:"outro-callback", phraseEnd:index === outroMotif.length - 1,
           hookPeak:false
         });
