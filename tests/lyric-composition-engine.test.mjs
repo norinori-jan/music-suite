@@ -151,3 +151,14 @@ test("LC-12 phrase identity survives lyric assignment and composition sketch exp
   assert.match(html,/card\.dataset\.phraseIndex=n\.phraseIndex/);
   assert.match(html,/card\.dataset\.phraseId=n\.phraseId/);
 });
+
+test("LC-13 instrumental intro and outro callbacks are not assigned to lyric phrases", () => {
+  const words = ["We","will","find","the","light","tonight"];
+  const groups = [{role:"DUET",label:"Chorus",text:words.join(" "),phraseIndex:4,syllables:syllables(words,"DUET","Chorus",4)}];
+  const result = engine.generate({key:"C",mood:"bright",progression:"pop",phraseGroups:groups});
+  const instrumental = result.melody.filter(note => note.sectionRole==="intro"||note.sectionRole==="outro");
+  assert.ok(instrumental.length>0);
+  assert.ok(instrumental.every(note=>note.lyricId===null&&note.phraseIndex===null&&note.phraseId===null));
+  const lyric = result.melody.filter(note=>note.lyricId);
+  assert.ok(lyric.every(note=>note.phraseIndex===4&&note.phraseId==="phrase-004"));
+});
