@@ -173,7 +173,8 @@
             role:group.role || role, section:group.label || role, sectionRole:role,
             lyricId:"lyric-" + String(notes.length + 1).padStart(4,"0"),
             syllableIndex:syllable.syllableIndex || 0, wordSyllables:syllable.wordSyllables || 1,
-            stressed:stress, importantWord:contentWord, phraseIndex:group.phraseIndex || groupIndex,
+            stressed:stress, importantWord:contentWord, phraseIndex:Number.isInteger(group.phraseIndex)?group.phraseIndex:groupIndex,
+            phraseId:group.phraseId||("phrase-"+String(Number.isInteger(group.phraseIndex)?group.phraseIndex:groupIndex).padStart(3,"0")),
             phraseEnd, motifId, motifVariation:groupIndex ? "variation" : "statement",
             hookPeak:!!(isChorus && stress && contentWord && degree === 5)
           });
