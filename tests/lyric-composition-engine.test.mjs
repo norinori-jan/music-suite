@@ -130,3 +130,10 @@ test("LC-10 Composition Canvas saves and restores phrase identity metadata", asy
   assert.match(html,/phraseIndex:item\.phraseIndex/);
   assert.match(html,/phraseId:item\.phraseId/);
 });
+
+test("LC-11 Composition Canvas splits actual newline-delimited lyric text into separate phrases", async () => {
+  const html = await readFile(path.join(root,"apps","composition-canvas.html"),"utf8");
+  assert.ok(html.includes("split(/\\n+/)"), "section lyrics must split on actual newline characters");
+  assert.ok(html.includes("replace(/^\\[[^\\]]+\\]\\s*/,'')"), "single lyric editor must strip section labels with normal regex syntax");
+  assert.ok(!html.includes("split(/\\\\n+/)"), "must not look for the literal backslash-n sequence");
+});
