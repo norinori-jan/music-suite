@@ -96,3 +96,37 @@ test("LC-08 chorus motif is introduced instrumentally and reprised in the outro"
   assert.ok(intro.every(n=>n.lyricId===null && n.startBeat<16 && n.motifVariation==="intro-statement"));
   assert.ok(outro.every(n=>n.lyricId===null && n.startBeat>=112 && n.motifVariation==="outro-callback"));
 });
+
+test("LC-09 preserves unique phrase identity for twelve lyric lines", () => {
+  const labels = ["Mia / A verse","Mia / A verse","Mia / A verse","Ken / B verse","Ken / B verse","Ken / B verse","Chorus","Chorus","Chorus","Bridge","Bridge","Bridge"];
+  const roles = ["A","A","A","B","B","B","DUET","DUET","DUET","DUET","DUET","DUET"];
+  const groups = labels.map((label, phraseIndex) => ({
+    role:roles[phraseIndex], label, text:"line " + phraseIndex, phraseIndex,
+    syllables:syllables(["line",String(phraseIndex)],roles[phraseIndex],label,phraseIndex)
+  }));
+  const result = engine.generate({key:"C",mood:"hope",progression:"pop",phraseGroups:groups});
+  const lyricNotes = result.melody.filter(note => note.lyricId);
+  for (let phraseIndex=0; phraseIndex<12; phraseIndex++) {
+    const matching = lyricNotes.filter(note => note.phraseIndex === phraseIndex);
+    assert.ok(matching.length > 0, "phrase " + phraseIndex + " must retain notes");
+    assert.ok(matching.every(note => note.phraseId === "phrase-" + String(phraseIndex).padStart(3,"0")));
+  }
+  assert.equal(new Set(lyricNotes.map(note=>note.phraseId)).size,12);
+  assert.ok(lyricNotes.filter(note=>note.phraseIndex<3).every(note=>note.role==="A"&&note.section==="Mia / A verse"));
+  assert.ok(lyricNotes.filter(note=>note.phraseIndex>=3&&note.phraseIndex<6).every(note=>note.role==="B"&&note.section==="Ken / B verse"));
+  assert.ok(lyricNotes.filter(note=>note.phraseIndex>=6&&note.phraseIndex<9).every(note=>note.section==="Chorus"));
+  assert.ok(lyricNotes.filter(note=>note.phraseIndex>=9).every(note=>note.section==="Bridge"));
+});
+
+test("LC-10 Composition Canvas saves and restores phrase identity metadata", async () => {
+  const html = await readFile(path.join(root,"apps","composition-canvas.html"),"utf8");
+  assert.match(html,/phraseIndex:note\.phraseIndex/);
+  assert.match(html,/phraseId:note\.phraseId/);
+  assert.match(html,/card\.dataset\.phraseIndex=String\(note\.phraseIndex/);
+  assert.match(html,/phraseIndex:card\.dataset\.phraseIndex/);
+  assert.match(html,/phraseId:card\.dataset\.phraseId/);
+  assert.match(html,/card\.dataset\.phraseIndex=item\.phraseIndex/);
+  assert.match(html,/card\.dataset\.phraseId=item\.phraseId/);
+  assert.match(html,/phraseIndex:item\.phraseIndex/);
+  assert.match(html,/phraseId:item\.phraseId/);
+});
