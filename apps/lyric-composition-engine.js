@@ -230,7 +230,11 @@
     };
   }
 
-  const api = { generate, form:FORM.map(item => ({...item})), scales:SCALES, progressions:PROGRESSIONS };
+  function splitLines(value) {
+    return String(value || "").split(/\r?\n+/).map(line => line.trim()).filter(Boolean);
+  }
+
+  const api = { generate, splitLines, form:FORM.map(item => ({...item})), scales:SCALES, progressions:PROGRESSIONS };
   root.LyricCompositionEngine = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
