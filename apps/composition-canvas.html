@@ -681,7 +681,8 @@ function parseIncomingLyrics(){
 function escapeHtmlCanvas(v){return String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 function applyLyricsToCanvas(){
   const sections=lyricSectionsRead();
-  const lines=sections.length?sections.flatMap(s=>s.text.split(/\n+/).filter(Boolean).map(text=>({role:s.role,label:s.label,text}))):document.getElementById('canvas-lyrics').value.split(/\n+/).filter(Boolean).map(text=>({role:'LEAD',label:'Lyric',text}));
+  const splitLines=window.LyricCompositionEngine?.splitLines||((value)=>String(value||'').split(/\r?\n+/).map(line=>line.trim()).filter(Boolean));
+  const lines=sections.length?sections.flatMap(s=>splitLines(s.text).map(text=>({role:s.role,label:s.label,text}))):splitLines(document.getElementById('canvas-lyrics').value).map(text=>({role:'LEAD',label:'Lyric',text}));
   if(!lines.length){showToast('歌詞を入力してください');return}
   const cards=[...document.querySelectorAll('#canvas .card')];
   if(!cards.length){showToast('歌詞は保持しました。音符カードがまだないため、先にメロディを読み込むかカードを配置してください');return}
@@ -1072,8 +1073,8 @@ function generateLyricMusicSketch(){
   if(!window.LyricCompositionEngine){showToast('作曲エンジンを読み込めませんでした');return}
   const sections=lyricSectionsRead();
   const sourceLines=sections.length
-    ?sections.flatMap(section=>section.text.split(/\n+/).filter(Boolean).map(line=>({role:section.role,label:section.label,text:line.trim()})))
-    :text.split(/\n+/).filter(Boolean).map(line=>({role:'LEAD',label:'Lyric',text:line.replace(/^\[[^\]]+\]\s*/,'').trim()}));
+    ?sections.flatMap(section=>window.LyricCompositionEngine.splitLines(section.text).map(line=>({role:section.role,label:section.label,text:line})))
+    :window.LyricCompositionEngine.splitLines(text).map(line=>({role:'LEAD',label:'Lyric',text:line.replace(/^\[[^\]]+\]\s*/,'').trim()}));
   const phraseGroups=sourceLines.map((line,phraseIndex)=>({...line,phraseIndex,syllables:lyricBuildSyllables(line.text,line.role,line.label,phraseIndex)})).filter(line=>line.syllables.length);
   if(!phraseGroups.length){showToast('英語の単語を読み取れませんでした');return}
   let composition;
