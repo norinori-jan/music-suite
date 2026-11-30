@@ -1069,8 +1069,8 @@ function generateLyricMusicSketch(){
   if(!window.LyricCompositionEngine){showToast('作曲エンジンを読み込めませんでした');return}
   const sections=lyricSectionsRead();
   const sourceLines=sections.length
-    ?sections.flatMap(section=>section.text.split(/\\n+/).filter(Boolean).map(line=>({role:section.role,label:section.label,text:line.trim()})))
-    :text.split(/\\n+/).filter(Boolean).map(line=>({role:'LEAD',label:'Lyric',text:line.replace(/^\\[[^\\]]+\\]\\s*/,'').trim()}));
+    ?sections.flatMap(section=>section.text.split(/\n+/).filter(Boolean).map(line=>({role:section.role,label:section.label,text:line.trim()})))
+    :text.split(/\n+/).filter(Boolean).map(line=>({role:'LEAD',label:'Lyric',text:line.replace(/^\[[^\]]+\]\s*/,'').trim()}));
   const phraseGroups=sourceLines.map((line,phraseIndex)=>({...line,phraseIndex,syllables:lyricBuildSyllables(line.text,line.role,line.label,phraseIndex)})).filter(line=>line.syllables.length);
   if(!phraseGroups.length){showToast('英語の単語を読み取れませんでした');return}
   let composition;
