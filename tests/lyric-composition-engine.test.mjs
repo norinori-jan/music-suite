@@ -162,3 +162,58 @@ test("LC-13 instrumental intro and outro callbacks are not assigned to lyric phr
   const lyric = result.melody.filter(note=>note.lyricId);
   assert.ok(lyric.every(note=>note.phraseIndex===4&&note.phraseId==="phrase-004"));
 });
+
+test("LC-14 twelve generated lyric phrases have correct note counts and bounded start/end beats", () => {
+  const labels = ["Mia / A verse","Mia / A verse","Mia / A verse","Ken / B verse","Ken / B verse","Ken / B verse","Chorus","Chorus","Chorus","Bridge","Bridge","Bridge"];
+  const roles = ["A","A","A","B","B","B","DUET","DUET","DUET","DUET","DUET","DUET"];
+  const lines = [
+    "I walk through morning","The silver river shines","We carry on together",
+    "The quiet city sleeps","A distant light is calling","I remember your voice",
+    "We will find the light","Our hearts are rising","Tonight we sing again",
+    "When shadows gather close","We hold the pieces gently","And turn toward home"
+  ];
+  const groups = lines.map((text, phraseIndex) => {
+    const words = text.split(/\s+/);
+    return {
+      role:roles[phraseIndex], label:labels[phraseIndex], text, phraseIndex,
+      syllables:syllables(words,roles[phraseIndex],labels[phraseIndex],phraseIndex)
+    };
+  });
+  const result = engine.generate({key:"C",mood:"hope",progression:"pop",phraseGroups:groups});
+  const lyricNotes = result.melody.filter(note => note.lyricId);
+  const ranges = [
+    {start:16,span:16/3,section:"verseA"},
+    {start:32,span:16/3,section:"verseB"},
+    {start:64,span:32/3,section:"chorus"},
+    {start:96,span:16/3,section:"bridge"}
+  ];
+  const roleGroups = [
+    [0,1,2],[3,4,5],[6,7,8],[9,10,11]
+  ];
+  roleGroups.forEach((phraseIndexes, rangeIndex) => {
+    const range = ranges[rangeIndex];
+    phraseIndexes.forEach((phraseIndex, localIndex) => {
+      const notes = lyricNotes.filter(note => note.phraseIndex === phraseIndex);
+      const expectedStart = range.start + localIndex * range.span;
+      const expectedEnd = expectedStart + range.span;
+      assert.equal(notes.length, groups[phraseIndex].syllables.length,
+        "phrase " + phraseIndex + " must produce one note per syllable");
+      assert.ok(notes.length > 0);
+      assert.ok(notes.every(note => note.sectionRole === range.section));
+      assert.ok(notes.every(note => Number.isFinite(note.startBeat) && Number.isFinite(note.length) && note.length > 0));
+      assert.ok(notes.every(note => note.startBeat >= expectedStart - 0.0001));
+      assert.ok(notes.every(note => note.startBeat + note.length <= expectedEnd + 0.0001),
+        "phrase " + phraseIndex + " must end before the next phrase slot");
+      assert.ok(Math.abs(notes[0].startBeat - expectedStart) < 0.0001,
+        "phrase " + phraseIndex + " must start at its assigned slot");
+      for (let i=1;i<notes.length;i++) {
+        assert.ok(notes[i].startBeat > notes[i-1].startBeat,
+          "notes within phrase " + phraseIndex + " must be in chronological order");
+      }
+      const actualEnd = Math.max(...notes.map(note => note.startBeat + note.length));
+      assert.ok(actualEnd > notes[0].startBeat);
+      assert.ok(actualEnd <= expectedEnd + 0.0001);
+    });
+  });
+  assert.equal(new Set(lyricNotes.map(note => note.phraseIndex)).size,12);
+});
