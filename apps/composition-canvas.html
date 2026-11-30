@@ -1087,14 +1087,14 @@ function generateLyricMusicSketch(){
   renderGeneratedChordSections(chordSections);
   const generatedPanel=document.getElementById('lyric-generated-chord-panel');if(generatedPanel)generatedPanel.style.display='block';
   const transfer=document.getElementById('composition-sketch-transfer');if(transfer)transfer.value='';
-  state.lastNotes=notes.map(note=>({id:note.id,note:note.note,length:note.length*4,startBeat:note.startBeat,lyricId:note.lyricId,lyric:note.lyric,word:note.word,lyricRole:note.role,lyricSection:note.section}));
+  state.lastNotes=notes.map(note=>({id:note.id,note:note.note,length:note.length*4,startBeat:note.startBeat,lyricId:note.lyricId,lyric:note.lyric,word:note.word,phraseIndex:note.phraseIndex,phraseId:note.phraseId,lyricRole:note.role,lyricSection:note.section}));
   renderNoteCards(state.lastNotes,(window.__incomingLyricProject||{}).title||'Lyric composition');
   const cards=[...document.querySelectorAll('#canvas .card')];
   cards.forEach((card,index)=>{
     const note=notes[index];if(!note)return;
     card.dataset.noteId=note.id;card.dataset.startBeat=String(note.startBeat);card.dataset.lyricId=note.lyricId||'';
     card.dataset.lyric=note.lyric||'';card.dataset.lyricRole=note.role||'';card.dataset.lyricSection=note.section||'';
-    card.dataset.word=note.word||'';card.classList.add('lyric-linked');
+    card.dataset.word=note.word||'';card.dataset.phraseIndex=String(note.phraseIndex??'');card.dataset.phraseId=note.phraseId||'';card.classList.add('lyric-linked');
     const label=document.createElement('span');label.className='lyric-assignment';
     label.textContent=(note.sectionRole==='verseA'?'A':note.sectionRole==='verseB'?'B':note.sectionRole==='chorus'?'サビ':note.sectionRole==='bridge'?'Bridge':'Instrumental')+' · '+(note.word||note.section||'');
     card.appendChild(label);
@@ -1112,7 +1112,7 @@ function generateLyricMusicSketch(){
 }
 function saveLyricCanvasProject(){
   const incoming=window.__incomingLyricProject||{},cards=[...document.querySelectorAll('#canvas .card')];
-  const project={version:3,projectId:incoming.projectId||window.__musicProjectId||('song-'+Date.now()),source:'composition-canvas-lyrics',kind:incoming.kind||'single',name:incoming.title||'English lyric composition',title:incoming.title||'English lyric composition',story:incoming.story||'',emotion:incoming.emotion||'neutral',bpm:Number(incoming.bpm)||120,original:incoming.original||'',sourceDialogue:incoming.sourceDialogue||null,sections:lyricSectionsRead(),lyrics:lyricTextRead(),analysis:incoming.analysis||null,translation:incoming.translation||null,generatedMusic:window.__lyricMusicSketch||incoming.generatedMusic||null,generatedMusicStale:Boolean(window.__lyricMusicSketch?.sourceLyrics!==undefined&&window.__lyricMusicSketch.sourceLyrics!==lyricTextRead()),rhythm:window.__lastDrumProject||null,melody:Array.isArray(window.__lyricMusicSketch?.melody)?{notes:window.__lyricMusicSketch.melody}:window.__lastDrumProject?.melody||null,bars:window.__lyricMusicSketch?.bars||window.__lastDrumProject?.bars||32,timeSig:4,notes:cards.map((card,index)=>({id:card.dataset.noteId||makeMelodyNoteId(index),lyricId:card.dataset.lyricId||null,startBeat:card.dataset.startBeat!==undefined?Number(card.dataset.startBeat):null,note:card.dataset.note||card.firstChild?.textContent||'',lyric:card.dataset.lyric||'',word:card.dataset.word||'',role:card.dataset.lyricRole||'',section:card.dataset.lyricSection||'',length:Number(card.dataset.length)||4,x:parseInt(card.style.left)||0,y:parseInt(card.style.top)||0,color:card.style.backgroundColor||'#ffffff',index})),updatedAt:new Date().toISOString()};
+  const project={version:3,projectId:incoming.projectId||window.__musicProjectId||('song-'+Date.now()),source:'composition-canvas-lyrics',kind:incoming.kind||'single',name:incoming.title||'English lyric composition',title:incoming.title||'English lyric composition',story:incoming.story||'',emotion:incoming.emotion||'neutral',bpm:Number(incoming.bpm)||120,original:incoming.original||'',sourceDialogue:incoming.sourceDialogue||null,sections:lyricSectionsRead(),lyrics:lyricTextRead(),analysis:incoming.analysis||null,translation:incoming.translation||null,generatedMusic:window.__lyricMusicSketch||incoming.generatedMusic||null,generatedMusicStale:Boolean(window.__lyricMusicSketch?.sourceLyrics!==undefined&&window.__lyricMusicSketch.sourceLyrics!==lyricTextRead()),rhythm:window.__lastDrumProject||null,melody:Array.isArray(window.__lyricMusicSketch?.melody)?{notes:window.__lyricMusicSketch.melody}:window.__lastDrumProject?.melody||null,bars:window.__lyricMusicSketch?.bars||window.__lastDrumProject?.bars||32,timeSig:4,notes:cards.map((card,index)=>({id:card.dataset.noteId||makeMelodyNoteId(index),lyricId:card.dataset.lyricId||null,startBeat:card.dataset.startBeat!==undefined?Number(card.dataset.startBeat):null,note:card.dataset.note||card.firstChild?.textContent||'',lyric:card.dataset.lyric||'',word:card.dataset.word||'',phraseIndex:card.dataset.phraseIndex!==undefined&&card.dataset.phraseIndex!==''?Number(card.dataset.phraseIndex):null,phraseId:card.dataset.phraseId||null,role:card.dataset.lyricRole||'',section:card.dataset.lyricSection||'',length:Number(card.dataset.length)||4,x:parseInt(card.style.left)||0,y:parseInt(card.style.top)||0,color:card.style.backgroundColor||'#ffffff',index})),updatedAt:new Date().toISOString()};
   try{localStorage.setItem('compositionLyricProject',JSON.stringify(project));if(typeof msRegister==='function')msRegister(project);window.__savedLyricCanvasProject=project;showToast('A・B・サビ・ブリッジと音符カードの割当を保存しました')}
   catch(e){showToast('保存できませんでした: '+e.message)}
 }
@@ -1128,7 +1128,7 @@ function restoreLyricCanvasProject(project){
   window.__lastDrumProject=project.rhythm||window.__lastDrumProject||null;
   if(project.melody&&Array.isArray(project.melody.notes)){window.__lastDrumProject=Object.assign({},window.__lastDrumProject||{},{melody:project.melody});}
   if(Array.isArray(project.notes)&&project.notes.length){
-    renderNoteCards(project.notes.map((item,index)=>({id:item.id||makeMelodyNoteId(index),startBeat:item.startBeat,note:item.note||'C4',length:Number(item.length)||4,lyric:item.lyric||'',word:item.word||'',lyricRole:item.role||'',lyricSection:item.section||'',lyricId:item.lyricId||null,color:item.color||''})),project.title||project.name||'Saved lyric');
+    renderNoteCards(project.notes.map((item,index)=>({id:item.id||makeMelodyNoteId(index),startBeat:item.startBeat,note:item.note||'C4',length:Number(item.length)||4,lyric:item.lyric||'',word:item.word||'',phraseIndex:item.phraseIndex,phraseId:item.phraseId||null,lyricRole:item.role||'',lyricSection:item.section||'',lyricId:item.lyricId||null,color:item.color||''})),project.title||project.name||'Saved lyric');
     const cards=[...document.querySelectorAll('#canvas .card')];
     project.notes.forEach((item,i)=>{
       const card=cards[i];if(!card)return;
@@ -1138,7 +1138,7 @@ function restoreLyricCanvasProject(project){
       card.dataset.noteId=item.id||makeMelodyNoteId(i);
       if(item.startBeat!==null&&item.startBeat!==undefined)card.dataset.startBeat=String(item.startBeat);
       if(item.lyricId)card.dataset.lyricId=item.lyricId;
-      card.dataset.lyric=item.lyric||'';card.dataset.word=item.word||'';card.dataset.lyricRole=item.role||'';card.dataset.lyricSection=item.section||'';
+      card.dataset.lyric=item.lyric||'';card.dataset.word=item.word||'';card.dataset.phraseIndex=item.phraseIndex!==null&&item.phraseIndex!==undefined?String(item.phraseIndex):'';card.dataset.phraseId=item.phraseId||'';card.dataset.lyricRole=item.role||'';card.dataset.lyricSection=item.section||'';
       if(item.lyric){
         card.classList.add('lyric-linked');
         const label=document.createElement('span');label.className='lyric-assignment';
@@ -1146,7 +1146,7 @@ function restoreLyricCanvasProject(project){
         card.appendChild(label);
       }
     });
-    state.lastNotes=project.notes.map(item=>({id:item.id||null,note:item.note||'C4',length:Number(item.length)||4,startBeat:item.startBeat!==null&&item.startBeat!==undefined?Number(item.startBeat):null,lyricId:item.lyricId||null,lyric:item.lyric||'',word:item.word||'',lyricRole:item.role||'',lyricSection:item.section||''}));
+    state.lastNotes=project.notes.map(item=>({id:item.id||null,note:item.note||'C4',length:Number(item.length)||4,startBeat:item.startBeat!==null&&item.startBeat!==undefined?Number(item.startBeat):null,lyricId:item.lyricId||null,lyric:item.lyric||'',word:item.word||'',phraseIndex:item.phraseIndex!==null&&item.phraseIndex!==undefined?Number(item.phraseIndex):null,phraseId:item.phraseId||null,lyricRole:item.role||'',lyricSection:item.section||''}));
   }
   lyricRenderPreview();return true;
 }
