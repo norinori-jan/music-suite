@@ -688,19 +688,20 @@ function applyLyricsToCanvas(){
   const weights=lines.map(line=>Math.max(1,(line.text.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g)||[]).length));
   const total=weights.reduce((x,y)=>x+y,0);let cursor=0;
   lines.forEach((line,index)=>{
+    const phraseId='phrase-'+String(index).padStart(3,'0');
     const remainLines=lines.length-index,remainCards=cards.length-cursor;
     const count=index===lines.length-1?remainCards:Math.min(remainCards-(remainLines-1),Math.max(1,Math.round(cards.length*weights[index]/total)));
     const phrase=line.text.trim();
     for(let i=cursor;i<cursor+count;i++){
       const card=cards[i];
       card.dataset.lyricId=card.dataset.lyricId||('lyric-assignment-'+(card.dataset.noteId||makeMelodyNoteId(i)));
-      card.dataset.lyric=phrase;card.dataset.lyricRole=line.role;card.dataset.lyricSection=line.label;card.classList.add('lyric-linked');
+      card.dataset.lyric=phrase;card.dataset.lyricRole=line.role;card.dataset.lyricSection=line.label;card.dataset.phraseIndex=String(index);card.dataset.phraseId=phraseId;card.classList.add('lyric-linked');
       let label=card.querySelector('.lyric-assignment');if(!label){label=document.createElement('span');label.className='lyric-assignment';card.appendChild(label)}
       label.textContent=(line.role==='A'?'A':line.role==='B'?'B':'二人')+' · '+phrase;
     }
     cursor+=count;
   });
-  window.__lyricCardAssignments=cards.map((card,index)=>({noteId:card.dataset.noteId||makeMelodyNoteId(index),lyricId:card.dataset.lyricId||null,lyric:card.dataset.lyric||'',role:card.dataset.lyricRole||'',section:card.dataset.lyricSection||''}));
+  window.__lyricCardAssignments=cards.map((card,index)=>({noteId:card.dataset.noteId||makeMelodyNoteId(index),lyricId:card.dataset.lyricId||null,lyric:card.dataset.lyric||'',role:card.dataset.lyricRole||'',section:card.dataset.lyricSection||'',phraseIndex:card.dataset.phraseIndex!==undefined?Number(card.dataset.phraseIndex):null,phraseId:card.dataset.phraseId||null}));
   showToast('歌詞をパート・フレーズ単位で音符カードに割り当てました');
 }
 const LYRIC_PRONUNCIATION_LEXICON={
@@ -924,6 +925,8 @@ function buildCompositionSketchPackage(){
     word:card.dataset.word||'',
     role:card.dataset.lyricRole||'',
     section:card.dataset.lyricSection||'',
+    phraseIndex:card.dataset.phraseIndex!==undefined&&card.dataset.phraseIndex!==''?Number(card.dataset.phraseIndex):null,
+    phraseId:card.dataset.phraseId||null,
     color:card.style.backgroundColor||card.dataset.color||''
   }));
   return {
@@ -985,11 +988,11 @@ function importCompositionSketch(){
   restoreChordProgressionInput(window.__lyricMusicSketch);
   document.getElementById('lyric-panel')?.classList.add('show');
   const bpm=document.getElementById('note-sequence-bpm');if(bpm)bpm.value=String(data.project.bpm||120);
-  state.lastNotes=data.melody.notes.map(n=>({id:n.id,note:n.note,length:Number(n.length),startBeat:Number(n.startBeat),lyricId:n.lyricId||null,lyric:n.lyric||'',lyricRole:n.role||'',lyricSection:n.section||''}));
+  state.lastNotes=data.melody.notes.map(n=>({id:n.id,note:n.note,length:Number(n.length),startBeat:Number(n.startBeat),lyricId:n.lyricId||null,lyric:n.lyric||'',lyricRole:n.role||'',lyricSection:n.section||'',phraseIndex:n.phraseIndex!==null&&n.phraseIndex!==undefined?Number(n.phraseIndex):null,phraseId:n.phraseId||null}));
   renderNoteCards(state.lastNotes,data.project.title||'Imported composition');
   const cards=[...document.querySelectorAll('#canvas .card')];
-  cards.forEach((card,index)=>{const n=data.melody.notes[index];if(!n)return;card.dataset.noteId=n.id||makeMelodyNoteId(index);card.dataset.startBeat=String(n.startBeat);card.dataset.lyricId=n.lyricId||'';card.dataset.lyric=n.lyric||'';card.dataset.word=n.word||'';card.dataset.lyricRole=n.role||'';card.dataset.lyricSection=n.section||'';});
-  window.__lyricCardAssignments=data.melody.notes.map(n=>({noteId:n.id,lyricId:n.lyricId||null,lyric:n.lyric||'',role:n.role||'',section:n.section||''}));
+  cards.forEach((card,index)=>{const n=data.melody.notes[index];if(!n)return;card.dataset.noteId=n.id||makeMelodyNoteId(index);card.dataset.startBeat=String(n.startBeat);card.dataset.lyricId=n.lyricId||'';card.dataset.lyric=n.lyric||'';card.dataset.word=n.word||'';card.dataset.lyricRole=n.role||'';card.dataset.lyricSection=n.section||'';card.dataset.phraseIndex=n.phraseIndex!==null&&n.phraseIndex!==undefined?String(n.phraseIndex):'';card.dataset.phraseId=n.phraseId||'';});
+  window.__lyricCardAssignments=data.melody.notes.map(n=>({noteId:n.id,lyricId:n.lyricId||null,lyric:n.lyric||'',role:n.role||'',section:n.section||'',phraseIndex:n.phraseIndex!==null&&n.phraseIndex!==undefined?Number(n.phraseIndex):null,phraseId:n.phraseId||null}));
   lyricRenderPreview();
   if(status)status.textContent='読み込み完了：歌詞 '+data.lyrics.sections.length+'区間・コード '+data.harmony.chords.length+'件・音符 '+data.melody.notes.length+'件を復元しました。';
   return true;
