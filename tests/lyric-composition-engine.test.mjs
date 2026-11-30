@@ -131,9 +131,23 @@ test("LC-10 Composition Canvas saves and restores phrase identity metadata", asy
   assert.match(html,/phraseId:item\.phraseId/);
 });
 
-test("LC-11 Composition Canvas splits actual newline-delimited lyric text into separate phrases", async () => {
+
+test("LC-11 splits twelve actual newline-delimited lyrics into twelve phrases", async () => {
+  const lines = Array.from({length:12}, (_, index) => "line " + (index + 1));
+  const source = lines.slice(0,4).join("\n") + "\n\n" + lines.slice(4,9).join("\r\n") + "\n" + lines.slice(9).join("\n");
+  assert.deepEqual(engine.splitLines(source), lines);
   const html = await readFile(path.join(root,"apps","composition-canvas.html"),"utf8");
-  assert.ok(html.includes("split(/\\n+/)"), "section lyrics must split on actual newline characters");
-  assert.ok(html.includes("replace(/^\\[[^\\]]+\\]\\s*/,'')"), "single lyric editor must strip section labels with normal regex syntax");
-  assert.ok(!html.includes("split(/\\\\n+/)"), "must not look for the literal backslash-n sequence");
+  assert.match(html,/LyricCompositionEngine\.splitLines\(section\.text\)/);
+  assert.match(html,/LyricCompositionEngine\.splitLines\(text\)/);
+});
+
+test("LC-12 phrase identity survives lyric assignment and composition sketch export/import", async () => {
+  const html = await readFile(path.join(root,"apps","composition-canvas.html"),"utf8");
+  assert.match(html,/card\.dataset\.phraseIndex=String\(index\)/);
+  assert.match(html,/card\.dataset\.phraseId=phraseId/);
+  assert.match(html,/phraseIndex:card\.dataset\.phraseIndex/);
+  assert.match(html,/phraseId:card\.dataset\.phraseId/);
+  assert.match(html,/phraseIndex:n\.phraseIndex/);
+  assert.match(html,/card\.dataset\.phraseIndex=n\.phraseIndex/);
+  assert.match(html,/card\.dataset\.phraseId=n\.phraseId/);
 });
