@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..");
+const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8" };
+const server = createServer(async (req,res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url,"http://127.0.0.1").pathname);
+    const target = path.resolve(root,"."+pathname);
+    if (target !== root && !target.startsWith(root+path.sep)) { res.writeHead(403).end("Forbidden"); return; }
+    res.writeHead(200,{"Content-Type":mime[path.extname(target)]||"application/octet-stream"});
+    res.end(await readFile(target));
+  } catch { res.writeHead(404).end("Not Found"); }
+});
+let browser, listening=false;
+const lines = {
+  a: ["I walk through morning","The silver river shines","We carry on together"],
+  b: ["The quiet city sleeps","A distant light is calling","I remember your voice"],
+  chorus: ["We will find the light","Our hearts are rising","Tonight we sing again"],
+  bridge: ["When shadows gather close","We hold the pieces gently","And turn toward home"]
+};
+try {
+  await new Promise((resolve,reject)=>{ server.once("error",reject); server.listen(4173,"127.0.0.1",resolve); });
+  listening=true;
+  browser=await chromium.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:1440,height:1000}});
+  const runtimeErrors=[];
+  page.on("pageerror",e=>runtimeErrors.push(e.stack||e.message));
+  await page.goto("http://127.0.0.1:4173/apps/composition-canvas.html",{waitUntil:"domcontentloaded"});
+  await page.evaluate(()=>localStorage.clear());
+  await page.locator("#duet-canvas-a").fill(lines.a.join("\n"));
+  await page.locator("#duet-canvas-b").fill(lines.b.join("\n"));
+  await page.locator("#duet-canvas-chorus").fill(lines.chorus.join("\n"));
+  await page.locator("#duet-canvas-bridge").fill(lines.bridge.join("\n"));
+  await page.locator('button[onclick="generateLyricMusicSketch()"]').click();
+  await page.waitForFunction(()=>Array.isArray(window.__lyricMusicSketch?.melody)&&window.__lyricMusicSketch.melody.length>0,{},{timeout:20000});
+  const generated=await page.evaluate(()=>{
+    const sketch=window.__lyricMusicSketch;
+    const lyricNotes=sketch.melody.filter(n=>n.lyricId);
+    const phrases=[...new Set(lyricNotes.map(n=>n.phraseIndex))].sort((a,b)=>a-b);
+    return {
+      bars:sketch.bars,
+      melodyCount:sketch.melody.length,
+      lyricNoteCount:lyricNotes.length,
+      phraseIndexes:phrases,
+      phraseStats:phrases.map(index=>{
+        const ns=lyricNotes.filter(n=>n.phraseIndex===index).sort((a,b)=>a.startBeat-b.startBeat);
+        return {phrase:index,noteCount:ns.length,startBeat:ns[0]?.startBeat,endBeat:Math.max(...ns.map(n=>n.startBeat+n.durationBeats))};
+      }),
+      cardCount:document.querySelectorAll("#canvas .card").length,
+      sections:window.__incomingLyricProject?.sections||null
+    };
+  });
+  assert.equal(generated.bars,32,"generated song must retain 32-bar structure");
+  assert.equal(generated.phraseIndexes.length,12,"all twelve lyric lines must become distinct phrases");
+  assert.deepEqual(generated.phraseIndexes,Array.from({length:12},(_,i)=>i),"phrase indexes must be continuous and ordered");
+  assert.ok(generated.phraseStats.every(p=>p.noteCount>0&&Number.isFinite(p.startBeat)&&Number.isFinite(p.endBeat)),"every phrase must have notes and a measurable start/end");
+  assert.ok(generated.phraseStats.every((p,i)=>i===0||p.startBeat>=generated.phraseStats[i-1].endBeat),"phrases must not overlap");
+  assert.ok(generated.cardCount>0,"generated notes must be rendered as editable cards");
+  await page.locator('button[onclick="saveLyricCanvasProject()"]').click();
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("compositionLyricProject")||"null"));
+  assert.ok(saved,"save button must persist the lyric composition");
+  assert.equal(saved.sections.length,4,"all four speaker/section blocks must be saved");
+  assert.equal(saved.generatedMusic.melody.length,generated.melodyCount,"generated melody must be saved");
+  assert.equal(saved.notes.length,generated.cardCount,"editable note cards must be saved");
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>!!window.__savedLyricCanvasProject||!!window.__incomingLyricProject,{},{timeout:10000});
+  const restored=await page.evaluate(()=>{
+    const project=window.__savedLyricCanvasProject||window.__incomingLyricProject;
+    return {
+      sections:project?.sections||[],
+      melodyCount:window.__lyricMusicSketch?.melody?.length||0,
+      phraseIndexes:[...new Set((window.__lyricMusicSketch?.melody||[]).filter(n=>n.lyricId).map(n=>n.phraseIndex))].sort((a,b)=>a-b),
+      cardCount:document.querySelectorAll("#canvas .card").length,
+      lyrics:{
+        a:document.getElementById("duet-canvas-a").value,
+        b:document.getElementById("duet-canvas-b").value,
+        chorus:document.getElementById("duet-canvas-chorus").value,
+        bridge:document.getElementById("duet-canvas-bridge").value
+      }
+    };
+  });
+  assert.equal(restored.sections.length,4,"reload must restore all four lyric sections");
+  assert.equal(restored.melodyCount,generated.melodyCount,"reload must restore the generated melody");
+  assert.deepEqual(restored.phraseIndexes,generated.phraseIndexes,"reload must retain phrase identity");
+  assert.equal(restored.cardCount,generated.cardCount,"reload must restore editable note cards");
+  assert.deepEqual(restored.lyrics,{a:lines.a.join("\n"),b:lines.b.join("\n"),chorus:lines.chorus.join("\n"),bridge:lines.bridge.join("\n")},"reload must restore the exact twelve lyric lines");
+  assert.deepEqual(runtimeErrors,[],"browser runtime errors: "+runtimeErrors.join("\n"));
+  console.log("LYRIC_CANVAS_BROWSER_OK "+JSON.stringify({generated,restored,runtimeErrors:runtimeErrors.length}));
+} finally {
+  if(browser) await browser.close();
+  if(listening) await new Promise(resolve=>server.close(resolve));
+}
