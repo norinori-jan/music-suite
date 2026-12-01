@@ -97,6 +97,33 @@ test("LC-08 chorus motif is introduced instrumentally and reprised in the outro"
   assert.ok(outro.every(n=>n.lyricId===null && n.startBeat>=112 && n.motifVariation==="outro-callback"));
 });
 
+test("LC-15 preserves input order for twelve unsectioned lyric lines", () => {
+  const lines = [
+    "I walk through morning","The silver river shines","We carry on together",
+    "The quiet city sleeps","A distant light is calling","I remember your voice",
+    "We will find the light","Our hearts are rising","Tonight we sing again",
+    "When shadows gather close","We hold the pieces gently","And turn toward home"
+  ];
+  const groups = lines.map((text, phraseIndex) => {
+    const words = text.split(/\\s+/);
+    return {role:"LEAD",label:"Lyric",text,phraseIndex,
+      syllables:syllables(words,"LEAD","Lyric",phraseIndex)};
+  });
+  const result = engine.generate({key:"C",mood:"hope",progression:"pop",phraseGroups:groups});
+  const lyricNotes = result.melody.filter(note => note.lyricId);
+  const ordered = [...new Set(lyricNotes.map(note => note.phraseIndex))]
+    .map(phraseIndex => {
+      const notes = lyricNotes.filter(note => note.phraseIndex === phraseIndex);
+      return {phraseIndex,startBeat:Math.min(...notes.map(note => note.startBeat)),
+        endBeat:Math.max(...notes.map(note => note.startBeat + note.length))};
+    }).sort((a,b) => a.startBeat - b.startBeat);
+  assert.deepEqual(ordered.map(item => item.phraseIndex),lines.map((_,i)=>i),
+    "the song timeline must preserve the original twelve-line lyric order");
+  assert.ok(ordered.every((item,index) => index===0 || item.startBeat >= ordered[index-1].endBeat),
+    "consecutive lyric phrases must not overlap");
+  assert.equal(new Set(lyricNotes.map(note=>note.phraseId)).size,12);
+});
+
 test("LC-09 preserves unique phrase identity for twelve lyric lines", () => {
   const labels = ["Mia / A verse","Mia / A verse","Mia / A verse","Ken / B verse","Ken / B verse","Ken / B verse","Chorus","Chorus","Chorus","Bridge","Bridge","Bridge"];
   const roles = ["A","A","A","B","B","B","DUET","DUET","DUET","DUET","DUET","DUET"];
