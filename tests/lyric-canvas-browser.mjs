@@ -55,6 +55,7 @@ try {
       sections:window.__incomingLyricProject?.sections||null
     };
   });
+  console.log("LYRIC_GENERATION_DEBUG "+JSON.stringify(generated));
   assert.equal(generated.bars,32,"generated song must retain 32-bar structure");
   assert.equal(generated.phraseIndexes.length,12,"all twelve lyric lines must become distinct phrases");
   assert.deepEqual(generated.phraseIndexes,Array.from({length:12},(_,i)=>i),"phrase indexes must be continuous and ordered");
