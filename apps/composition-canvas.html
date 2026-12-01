@@ -1111,7 +1111,8 @@ function generateLyricMusicSketch(){
     warning:'32小節の区間構成・和声展開・モチーフ変奏を使った作曲案です。英語の音節と強勢は推定を含むため、歌唱試聴で最終調整してください。'
   };
   const structureText=composition.structure.map(section=>section.label+' '+section.startBar+'–'+section.endBar).join(' / ');
-  document.getElementById('lyric-music-result').innerHTML='<strong>32小節の作曲案を生成しました</strong><p>Key: '+escapeHtmlCanvas(key)+' / '+escapeHtmlCanvas(mood)+'</p><p>'+escapeHtmlCanvas(structureText)+'</p><p>'+notes.length+'音のメロディ、'+allSectionChords.length+'小節分の和声を配置しました。プレコーラスで緊張を高め、サビで音域と和声を解放し、サビのモチーフをアウトロに回帰させます。</p><small>歌詞の強勢・重要語・フレーズ終止を反映しています。自然な発音、歌いやすさ、旋律の魅力は実際に再生して調整してください。</small>';
+  const result=document.getElementById('lyric-music-result');
+  if(result)result.innerHTML='<strong>32小節の作曲案を生成しました</strong><p>Key: '+escapeHtmlCanvas(key)+' / '+escapeHtmlCanvas(mood)+'</p><p>'+escapeHtmlCanvas(structureText)+'</p><p>'+notes.length+'音のメロディ、'+allSectionChords.length+'小節分の和声を配置しました。プレコーラスで緊張を高め、サビで音域と和声を解放し、サビのモチーフをアウトロに回帰させます。</p><small>歌詞の強勢・重要語・フレーズ終止を反映しています。自然な発音、歌いやすさ、旋律の魅力は実際に再生して調整してください。</small>';
   showToast('32小節の構成・和声・メロディを生成しました');
 }
 function saveLyricCanvasProject(){
