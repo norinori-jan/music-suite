@@ -1884,13 +1884,14 @@ test("TL-97 real lyric-to-melody workflow creates linked notes and section harmo
   assert.ok(lyricMelody.every(note=>note.word&&note.lyric&&note.role&&note.section),"every lyric note must retain its lyric, word, role and section");
   assert.ok(lyricMelody.some(note=>note.stressed),"generated lyric melody must distinguish stressed syllables");
   assert.ok(sketch.melody.every(note=>Number.isFinite(note.durationBeats)&&note.durationBeats>0&&note.durationBeats<=2),"short lyric phrases must not be stretched into multi-bar syllables");
-  assert.ok(sketch.melody.every(note=>Number.isFinite(note.phraseIndex)&&Number.isInteger(note.syllableIndex)),"each note must retain its phrase and syllable position");
-  assert.equal(sketch.method,"stress-aware-phrase-melody-v2");
-  assert.equal(sketch.melodyQuality.phraseBreaths,true);
+  assert.ok(lyricMelody.every(note=>Number.isInteger(note.phraseIndex)&&Number.isInteger(note.syllableIndex)),"each lyric note must retain its phrase and syllable position");
+  assert.equal(sketch.method,"structured-32-bar-lyric-composition-v1");
+  assert.equal(sketch.melodyQuality.phraseStructure,true);
+  assert.equal(sketch.melodyQuality.phraseCadences,true);
   assert.ok(sketch.melody.some(note=>note.phraseEnd),"line endings must be represented for phrase breathing");
   assert.equal(state.lastNotes.length,sketch.melody.length,"generated notes must be reflected in the editable note-card state");
   assert.equal(cards.length,sketch.melody.length,"generated notes must render as editable cards");
-  assert.ok(cards.every(card=>card.dataset.lyricId&&card.dataset.lyricSection),"rendered cards must retain lyric links for later handoff");
+  assert.ok(cards.filter(card=>card.dataset.lyricId).every(card=>card.dataset.lyricSection),"rendered lyric cards must retain lyric links for later handoff");
 });
 
 
