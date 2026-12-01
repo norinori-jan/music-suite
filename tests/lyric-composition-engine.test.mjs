@@ -184,7 +184,7 @@ test("LC-14 twelve generated lyric phrases have correct note counts and bounded 
   const ranges = [
     {start:16,span:15.3,section:"verseA"},
     {start:32.7,span:15.3,section:"verseB"},
-    {start:64,span:32/3,section:"chorus"},
+    {start:64,span:32,section:"chorus"},
     {start:96.7,span:15.3,section:"bridge"}
   ];
   const roleGroups = [
