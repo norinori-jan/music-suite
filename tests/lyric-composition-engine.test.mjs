@@ -111,6 +111,7 @@ test("LC-16 melody notes carry expressive dynamics, articulation and phrase endi
   assert.ok(notes.some(note=>note.articulation==="accent"&&note.stressed));
   assert.equal(notes.at(-1).articulation,"tenuto","phrase ending must receive a held cadence articulation");
   assert.equal(notes.at(-1).phraseEnd,true);
+  assert.ok(result.quality.expressivePerformance&&result.quality.moodSensitiveContour&&result.quality.dynamicArticulation);
   assert.ok(notes.every(note=>note.phraseIndex===2&&note.phraseId==="phrase-002"));
 });
 
