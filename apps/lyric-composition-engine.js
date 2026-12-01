@@ -210,7 +210,7 @@
           ));
           const sustainFactor = phraseEnd ? profile.sustain * (punctuation === "!" ? 1.12 : 1.04) : profile.legato;
           const durationBase = slot * (stress ? .9 : .75) * sustainFactor;
-          const duration = Math.max(.24, Math.min(slot * .94, phraseEnd ? 2.25 : 1.42, durationBase));
+          const duration = Math.max(.24, Math.min(slot * .94, phraseEnd ? 1.8 : 1.35, durationBase));
           const articulation = phraseEnd ? "tenuto" : stress ? "accent" : profile.legato > .9 ? "legato" : "normal";
           const dynamicMark = velocity >= .84 ? "f" : velocity >= .7 ? "mf" : velocity >= .56 ? "mp" : "p";
           const noteIndex = notes.length + 1;
@@ -281,7 +281,7 @@
       bars:32, timeSig:4, key, mode:harmony.mode, mood,
       structure:FORM.map(form => ({ id:form.id, label:form.label, role:form.role, startBar:form.startBar, endBar:form.endBar, energy:form.energy })),
       chordSections:harmony.sections, chords:harmony.chords, melody,
-      quality:{ phraseStructure:true, eightBarHarmony:true, preChorusDominantLift:true, chorusRelease:true, motifDevelopment:true, stressedWordPeaks:true, phraseCadences:true },
+      quality:{ phraseStructure:true, eightBarHarmony:true, preChorusDominantLift:true, chorusRelease:true, motifDevelopment:true, stressedWordPeaks:true, phraseCadences:true, expressivePerformance:true, moodSensitiveContour:true, dynamicArticulation:true },
       method:"structured-32-bar-lyric-composition-v1"
     };
   }
