@@ -9,6 +9,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const fixturePath = path.join(here, "fixtures", "composition-testline-v1.json");
 const canvasPath = path.join(here, "..", "apps", "composition-canvas.html");
 const beatLabPath = path.join(here, "..", "apps", "beat-lab.html");
+const lyricEnginePath = path.join(here, "..", "apps", "lyric-composition-engine.js");
+async function installLyricCompositionEngine(window) {
+  const source = await readFile(lyricEnginePath, "utf8");
+  const module = { exports: {} };
+  new Script(source).runInNewContext({ window, module, globalThis: window });
+  window.LyricCompositionEngine = module.exports;
+  assert.ok(window.LyricCompositionEngine?.generate, "the real lyric composition engine must be available");
+  return window.LyricCompositionEngine;
+}
 function round(value) {
   return typeof value === "number" ? Number(value.toFixed(4)) : value;
 }
@@ -375,14 +384,46 @@ test("TL-31 chord sketch is displayed separately for A, B, Chorus and Bridge", a
   assert.match(html,/コード記号だけ（全区間・1行）/);
   assert.match(html,/renderGeneratedChordSections\(restoredSections\)/);
 });
-test("TL-32 generated lyric melody follows phrase timing with breathable gaps", async () => {
-  const html=await readFile(canvasPath,"utf8");
-  assert.match(html,/const desiredPhraseSpans=groups\.map\(group=>Math\.min\(8,Math\.max\(2,group\.syllables\.length\*\.72\)\)\)/);
-  assert.match(html,/const timingScale=Math\.min\(1,sectionSpan\/Math\.max\(\.001,desiredTotal\)\)/);
-  assert.match(html,/phraseCursor\+=phraseSpan\+gap/);
-  assert.match(html,/durationBeats:n\.length/);
-  assert.match(html,/phraseEnd:n\.phraseEnd/);
-  assert.match(html,/const bars=32/);
+test("TL-32 generated lyric melody follows the current engine timing with breathable gaps", async () => {
+  const window = {};
+  const engine = await installLyricCompositionEngine(window);
+  const labels = ["Mia / A verse","Mia / A verse","Mia / A verse","Ken / B verse","Ken / B verse","Ken / B verse","Chorus","Chorus","Chorus","Bridge","Bridge","Bridge"];
+  const roles = ["A","A","A","B","B","B","DUET","DUET","DUET","DUET","DUET","DUET"];
+  const groups = labels.map((label, phraseIndex) => ({
+    role:roles[phraseIndex],label,text:"we remember the light",phraseIndex,
+    syllables:["we","remember","the","light"].map((word,index)=>({
+      word,syllableIndex:0,wordSyllables:1,stressed:index===1,
+      functionWord:index===0||index===2
+    }))
+  }));
+  const result = engine.generate({key:"C",mood:"hope",progression:"pop",phraseGroups:groups});
+  const lyricNotes = result.melody.filter(note=>note.lyricId);
+  const ranges = [
+    {start:16,span:16,section:"verseA",indexes:[0,1,2]},
+    {start:32,span:16,section:"verseB",indexes:[3,4,5]},
+    {start:64,span:32,section:"chorus",indexes:[6,7,8]},
+    {start:96,span:16,section:"bridge",indexes:[9,10,11]}
+  ];
+  for (const range of ranges) {
+    const gap = Math.min(0.7,range.span/(range.indexes.length*2));
+    const phraseSpan = (range.span-gap*(range.indexes.length-1))/range.indexes.length;
+    range.indexes.forEach((phraseIndex,localIndex)=>{
+      const notes=lyricNotes.filter(note=>note.phraseIndex===phraseIndex).sort((a,b)=>a.startBeat-b.startBeat);
+      const phraseStart=range.start+localIndex*(phraseSpan+gap);
+      const phraseEnd=phraseStart+phraseSpan;
+      assert.equal(notes.length,groups[phraseIndex].syllables.length);
+      assert.ok(Math.abs(notes[0].startBeat-phraseStart)<0.0001);
+      const actualEnd=Math.max(...notes.map(note=>note.startBeat+note.length));
+      assert.ok(actualEnd<=phraseEnd+0.0001);
+      assert.ok(notes.every(note=>note.sectionRole===range.section));
+      if(localIndex<range.indexes.length-1){
+        const next=lyricNotes.filter(note=>note.phraseIndex===range.indexes[localIndex+1]);
+        const nextStart=Math.min(...next.map(note=>note.startBeat));
+        assert.ok(nextStart-actualEnd>=0.7-0.0001,"each phrase must leave at least 0.7 beat to breathe");
+      }
+    });
+  }
+  assert.equal(result.bars,32);
 });
 
 test("TL-33 surprise progression uses a real borrowed minor iv chord", async () => {
@@ -1659,6 +1700,7 @@ test("TL-103 varied English lyrics generate syllable-linked melodies with singab
       createElement(){return {dataset:{},classList:{add(){}},appendChild(){},textContent:""};}
     };
     const state={lastNotes:[]},window={__musicProjectId:"lyric-variation-"+variantIndex};
+    await installLyricCompositionEngine(window);
     const renderNoteCards=notes=>cards.splice(0,cards.length,...notes.map(note=>({dataset:{noteId:note.id,startBeat:String(note.startBeat),lyricId:note.lyricId,lyric:note.lyric,lyricRole:note.role,lyricSection:note.section,word:note.word},classList:{add(){}},appendChild(){}})));
     const generate=new Function("document","window","state","lyricTextRead","lyricSectionsRead","renderGeneratedChordSections","renderNoteCards","makeMelodyNoteId","showToast","escapeHtmlCanvas",code)(
       document,window,state,()=>sections.map(section=>section.text).join("\n"),()=>sections,()=>{},renderNoteCards,index=>"variant-"+variantIndex+"-note-"+index,()=>{},value=>value
@@ -1728,7 +1770,7 @@ test("TL-100 save and reload preserve lyric-linked melody timing and editable ca
   assert.match(canvas,/state\.lastNotes=project\.notes\.map\(item=>\(\{id:item\.id\|\|null[\s\S]*?startBeat:item\.startBeat!==null&&item\.startBeat!==undefined\?Number\(item\.startBeat\):null/,"restored in-memory notes must keep their timeline and IDs");
   assert.match(canvas,/const preservedMelody=Array\.isArray\(window\.__lyricMusicSketch\?\.melody\)&&window\.__lyricMusicSketch\.melody\.length\?\{notes:window\.__lyricMusicSketch\.melody\}:\(rhythmProject\.melody\|\|null\)/,"handoff must prioritize the latest generated lyric melody over an older drum-project melody");
   assert.match(canvas,/const editedDuration=Number\(card\.length\)\/4/,"editable card duration must convert back to beats");
-  assert.match(canvas,/state\.lastNotes=notes\.map\(n=>\(\{id:n\.id,note:n\.note,length:n\.length\*4/,"generated note duration must use the card's quarter-beat unit");
+  assert.match(canvas,/state\.lastNotes=notes\.map\(note=>\(\{id:note\.id,note:note\.note,length:note\.length\*4/,"generated note duration must convert beats into the editable card quarter-beat unit");
 });
 
 
@@ -1772,6 +1814,7 @@ test("TL-98 lyric edits preserve note identity and update lyric linkage without 
     createElement(){return {dataset:{},classList:{add(){}},appendChild(){},textContent:""};}
   };
   const state={lastNotes:[]},window={__musicProjectId:"lyric-edit-test"};
+    await installLyricCompositionEngine(window);
   const render=notes=>cards.splice(0,cards.length,...notes.map(n=>({dataset:{noteId:n.id,startBeat:String(n.startBeat),lyricId:n.lyricId,lyric:n.lyric,lyricRole:n.role,lyricSection:n.section,word:n.word},classList:{add(){}},appendChild(){}})));
   const code=canvas.slice(helperStart,helperEnd)+"\n"+canvas.slice(start,end)+";return generateLyricMusicSketch;";
   const generate=new Function("document","window","state","lyricTextRead","lyricSectionsRead","renderGeneratedChordSections","renderNoteCards","makeMelodyNoteId","showToast","escapeHtmlCanvas",code)(document,window,state,()=>sections.map(x=>x.text).join("\n"),()=>sections,()=>{},render,i=>"edit-note-"+i,()=>{},x=>x);
@@ -1818,6 +1861,7 @@ test("TL-97 real lyric-to-melody workflow creates linked notes and section harmo
     createElement(){return {dataset:{},classList:{add(){}},appendChild(){},textContent:""};}
   };
   const state={lastNotes:[]},window={__musicProjectId:"lyric-workflow-test"};
+    await installLyricCompositionEngine(window);
   const renderNoteCards=notes=>{
     cards.splice(0,cards.length,...notes.map(note=>({dataset:{noteId:note.id,startBeat:String(note.startBeat),lyricId:note.lyricId,lyric:note.lyric,lyricRole:note.role,lyricSection:note.section,word:note.word},classList:{add(){}},appendChild(){}})));
   };
