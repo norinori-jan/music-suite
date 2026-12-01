@@ -110,9 +110,9 @@
     }
 
     const roleRanges = {
-      verseA:{ start:16, span:16, form:"verseA" }, verseB:{ start:32, span:16, form:"verseB" },
+      verseA:{ start:16, span:15.3, form:"verseA" }, verseB:{ start:32.7, span:15.3, form:"verseB" },
       preChorus:{ start:48, span:16, form:"preChorus" }, chorus:{ start:64, span:32, form:"chorus" },
-      bridge:{ start:96, span:16, form:"bridge" }
+      bridge:{ start:96.7, span:15.3, form:"bridge" }
     };
     const contour = [0,2,4,2,3,1,2,4,3,2,1,0];
     let motifCounter = 0;
