@@ -54,7 +54,19 @@ try {
         return {phrase:index,phraseId:ns[0]?.phraseId,section:ns[0]?.section,role:ns[0]?.role,noteCount:ns.length,startBeat:ns[0]?.startBeat,endBeat:Math.max(...ns.map(n=>n.startBeat+n.durationBeats))};
       }).sort((a,b)=>a.startBeat-b.startBeat),
       cardCount:document.querySelectorAll("#canvas .card").length,
-      sections:window.__incomingLyricProject?.sections||null
+      sections:window.__incomingLyricProject?.sections||null,
+      expression:{
+        velocityCount:lyricNotes.filter(n=>Number.isFinite(n.velocity)).length,
+        velocityMin:Math.min(...lyricNotes.map(n=>n.velocity)),
+        velocityMax:Math.max(...lyricNotes.map(n=>n.velocity)),
+        accentCount:lyricNotes.filter(n=>n.articulation==="accent").length,
+        tenutoCount:lyricNotes.filter(n=>n.articulation==="tenuto").length,
+        hookPeakCount:lyricNotes.filter(n=>n.hookPeak).length,
+        dynamicMarks:[...new Set(lyricNotes.map(n=>n.dynamicMark))].sort(),
+        moodSensitive:sketch.melodyQuality?.moodSensitiveContour===true
+      },
+      handoff:(()=>{const project=buildMelodyProject("composition-canvas");return {notes:project.melody.notes.length,velocityCount:project.melody.notes.filter(n=>Number.isFinite(n.vel)).length,expressionCount:project.melody.notes.filter(n=>n.articulation&&n.dynamicMark&&n.expression).length};})(),
+      sketchPackage:(()=>{const pack=buildCompositionSketchPackage();return {notes:pack.melody.notes.length,velocityCount:pack.melody.notes.filter(n=>Number.isFinite(n.vel)).length,expressionCount:pack.melody.notes.filter(n=>n.articulation&&n.dynamicMark&&n.expression).length};})()
     };
   });
   console.log("LYRIC_GENERATION_DEBUG "+JSON.stringify(generated));
@@ -66,11 +78,21 @@ try {
   assert.equal(generated.phraseStats.reduce((sum,p)=>sum+p.noteCount,0),generated.lyricNoteCount,"phrase note counts must account for every lyric note");
   assert.ok(generated.phraseStats.every((p,i)=>i===0||p.startBeat>=generated.phraseStats[i-1].endBeat),"phrases must not overlap when ordered by start time");
   assert.ok(generated.cardCount>0,"generated notes must be rendered as editable cards");
+  assert.equal(generated.expression.velocityCount,71,"every lyric note must carry a dynamic velocity");
+  assert.ok(generated.expression.velocityMin>=.28&&generated.expression.velocityMax<=.98);
+  assert.ok(generated.expression.accentCount>0&&generated.expression.tenutoCount===12);
+  assert.ok(generated.expression.hookPeakCount>0&&generated.expression.dynamicMarks.length>=2);
+  assert.equal(generated.expression.moodSensitive,true);
+  assert.equal(generated.handoff.velocityCount,generated.handoff.notes,"BEAT//LAB handoff must retain velocity for every note");
+  assert.equal(generated.handoff.expressionCount,generated.handoff.notes,"BEAT//LAB handoff must retain expressive articulation metadata");
+  assert.equal(generated.sketchPackage.velocityCount,generated.sketchPackage.notes,"composition sketch export must retain dynamic velocity");
+  assert.equal(generated.sketchPackage.expressionCount,generated.sketchPackage.notes,"composition sketch export must retain expressive metadata");
   await page.locator('button[onclick="saveLyricCanvasProject()"]').click();
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("compositionLyricProject")||"null"));
   assert.ok(saved,"save button must persist the lyric composition");
   assert.equal(saved.lyrics,lyricText,"all twelve lyric lines must be saved in order");
   assert.equal(saved.generatedMusic.melody.length,generated.melodyCount,"generated melody must be saved");
+  assert.ok(saved.generatedMusic.melody.filter(n=>n.lyricId).every(n=>Number.isFinite(n.velocity)&&Number.isInteger(n.vel)&&n.articulation&&n.dynamicMark&&n.expression),"save must retain melody expression metadata");
   const savedLyricNotes=saved.generatedMusic.melody.filter(n=>n.lyricId);
   assert.equal(savedLyricNotes.length,generated.lyricNoteCount,"all lyric notes must be saved");
   assert.equal(new Set(savedLyricNotes.map(n=>n.phraseIndex)).size,12,"saved melody must retain twelve phrase indexes");
