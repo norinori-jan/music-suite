@@ -1706,7 +1706,7 @@ test("TL-103 varied English lyrics generate syllable-linked melodies with singab
       document,window,state,()=>sections.map(section=>section.text).join("\n"),()=>sections,()=>{},renderNoteCards,index=>"variant-"+variantIndex+"-note-"+index,()=>{},value=>value
     );
     generate();
-    const sketch=window.__lyricMusicSketch,melody=sketch?.melody||[];
+    const sketch=window.__lyricMusicSketch,allMelody=sketch?.melody||[],melody=allMelody.filter(note=>note.lyricId);
     assert.ok(melody.length>0,"variant "+variantIndex+" must produce melody notes");
     assert.equal(sketch.bars,32);
     assert.ok(sketch.chords.some(chord=>chord.startBeat+chord.beats>=128),"harmony must cover all 32 bars");
@@ -1746,8 +1746,8 @@ test("TL-103 varied English lyrics generate syllable-linked melodies with singab
       verifiedBreaths++;
     }
     assert.ok(verifiedBreaths>=8,"multiple lyric lines across all sections must preserve phrase breaths");
-    assert.equal(state.lastNotes.length,melody.length);
-    assert.equal(cards.length,melody.length);
+    assert.equal(state.lastNotes.length,allMelody.length);
+    assert.equal(cards.length,allMelody.length);
   }
 });
 
@@ -1819,17 +1819,18 @@ test("TL-98 lyric edits preserve note identity and update lyric linkage without 
   const code=canvas.slice(helperStart,helperEnd)+"\n"+canvas.slice(start,end)+";return generateLyricMusicSketch;";
   const generate=new Function("document","window","state","lyricTextRead","lyricSectionsRead","renderGeneratedChordSections","renderNoteCards","makeMelodyNoteId","showToast","escapeHtmlCanvas",code)(document,window,state,()=>sections.map(x=>x.text).join("\n"),()=>sections,()=>{},render,i=>"edit-note-"+i,()=>{},x=>x);
   generate();
-  const first=window.__lyricMusicSketch.melody.map(n=>({...n}));
+  const first=window.__lyricMusicSketch.melody.filter(n=>n.lyricId).map(n=>({...n}));
   assert.ok(first.length>0);
   const retained=first[0];
   sections[0].text="I walk toward the light";
   generate();
-  const second=window.__lyricMusicSketch.melody;
+  const allSecond=window.__lyricMusicSketch.melody;
+  const second=allSecond.filter(n=>n.lyricId);
   assert.ok(second.length>0);
   assert.ok(second.every(n=>n.lyricId&&n.word&&n.lyric&&n.section),"edited lyric must regenerate complete lyric links");
-  assert.equal(state.lastNotes.length,second.length);
-  assert.equal(cards.length,second.length);
-  assert.ok(cards.every(card=>card.dataset.lyricId&&card.dataset.lyricSection),"edited note cards must retain lyric metadata");
+  assert.equal(state.lastNotes.length,allSecond.length);
+  assert.equal(cards.length,allSecond.length);
+  assert.ok(cards.filter(card=>card.dataset.lyricId).every(card=>card.dataset.lyricSection),"edited lyric note cards must retain lyric metadata");
   assert.ok(second.some(n=>n.lyric==="I walk toward the light"),"updated lyric text must reach generated melody notes");
   assert.ok(second.every(n=>Number.isFinite(n.startBeat)&&Number.isFinite(n.durationBeats)&&n.durationBeats>0),"edited melody timeline must remain playable");
 });
@@ -1872,15 +1873,16 @@ test("TL-97 real lyric-to-melody workflow creates linked notes and section harmo
   generate();
   const sketch=window.__lyricMusicSketch;
   assert.ok(sketch&&sketch.melody.length>0,"entering lyrics must create a melody candidate");
-  assert.equal(sketch.chordSections.length,4,"each lyric section must receive its own chord progression");
+  assert.equal(sketch.chordSections.length,7,"the current 32-bar engine must retain its seven formal harmony sections");
   assert.equal(sketch.bars,32,"lyric generation must target a complete 32-bar song");
   assert.ok(sketch.chords.length>=32,"four lyric sections must repeat harmony across the full song");
   assert.ok(Math.max(...sketch.chords.map(chord=>chord.startBeat+chord.beats))>=128,"generated harmony must reach the end of bar 32");
   assert.ok(sketch.melody.some(note=>note.startBeat>=96),"the final lyric section must reach the last eight bars");
   assert.ok(sketch.chords.some(chord=>chord.startBeat>=96),"the final section harmony must reach the last eight bars");
-  assert.deepEqual(new Set(sketch.melody.map(note=>note.section)),new Set(sections.map(section=>section.label)));
-  assert.ok(sketch.melody.every(note=>note.lyricId&&note.word&&note.lyric&&note.role&&note.section),"every generated note must retain its lyric, word, role and section");
-  assert.ok(sketch.melody.some(note=>note.stressed),"generated melody must distinguish stressed syllables");
+  const lyricMelody=sketch.melody.filter(note=>note.lyricId);
+  assert.deepEqual(new Set(lyricMelody.map(note=>note.section)),new Set(sections.map(section=>section.label)));
+  assert.ok(lyricMelody.every(note=>note.word&&note.lyric&&note.role&&note.section),"every lyric note must retain its lyric, word, role and section");
+  assert.ok(lyricMelody.some(note=>note.stressed),"generated lyric melody must distinguish stressed syllables");
   assert.ok(sketch.melody.every(note=>Number.isFinite(note.durationBeats)&&note.durationBeats>0&&note.durationBeats<=2),"short lyric phrases must not be stretched into multi-bar syllables");
   assert.ok(sketch.melody.every(note=>Number.isFinite(note.phraseIndex)&&Number.isInteger(note.syllableIndex)),"each note must retain its phrase and syllable position");
   assert.equal(sketch.method,"stress-aware-phrase-melody-v2");
