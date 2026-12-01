@@ -33,10 +33,9 @@ try {
   page.on("pageerror",e=>runtimeErrors.push(e.stack||e.message));
   await page.goto("http://127.0.0.1:4173/apps/composition-canvas.html",{waitUntil:"domcontentloaded"});
   await page.evaluate(()=>localStorage.clear());
-  await page.locator("#duet-canvas-a").fill(lines.a.join("\n"));
-  await page.locator("#duet-canvas-b").fill(lines.b.join("\n"));
-  await page.locator("#duet-canvas-chorus").fill(lines.chorus.join("\n"));
-  await page.locator("#duet-canvas-bridge").fill(lines.bridge.join("\n"));
+  const allLines=[...lines.a,...lines.b,...lines.chorus,...lines.bridge];
+  const lyricText=allLines.join("\\n");
+  await page.locator("#canvas-lyrics").fill(lyricText);
   await page.locator('button[onclick="generateLyricMusicSketch()"]').click();
   await page.waitForFunction(()=>Array.isArray(window.__lyricMusicSketch?.melody)&&window.__lyricMusicSketch.melody.length>0,{},{timeout:20000});
   const generated=await page.evaluate(()=>{
@@ -65,7 +64,7 @@ try {
   await page.locator('button[onclick="saveLyricCanvasProject()"]').click();
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("compositionLyricProject")||"null"));
   assert.ok(saved,"save button must persist the lyric composition");
-  assert.equal(saved.sections.length,4,"all four speaker/section blocks must be saved");
+  assert.equal(saved.lyrics,lyricText,"all twelve lyric lines must be saved in order");
   assert.equal(saved.generatedMusic.melody.length,generated.melodyCount,"generated melody must be saved");
   assert.equal(saved.notes.length,generated.cardCount,"editable note cards must be saved");
   await page.reload({waitUntil:"domcontentloaded"});
@@ -77,15 +76,10 @@ try {
       melodyCount:window.__lyricMusicSketch?.melody?.length||0,
       phraseIndexes:[...new Set((window.__lyricMusicSketch?.melody||[]).filter(n=>n.lyricId).map(n=>n.phraseIndex))].sort((a,b)=>a-b),
       cardCount:document.querySelectorAll("#canvas .card").length,
-      lyrics:{
-        a:document.getElementById("duet-canvas-a").value,
-        b:document.getElementById("duet-canvas-b").value,
-        chorus:document.getElementById("duet-canvas-chorus").value,
-        bridge:document.getElementById("duet-canvas-bridge").value
-      }
+      lyrics:document.getElementById("canvas-lyrics").value
     };
   });
-  assert.equal(restored.sections.length,4,"reload must restore all four lyric sections");
+  assert.equal(restored.sections.length,0,"single-lyric mode should remain a single lyric block");
   assert.equal(restored.melodyCount,generated.melodyCount,"reload must restore the generated melody");
   assert.deepEqual(restored.phraseIndexes,generated.phraseIndexes,"reload must retain phrase identity");
   assert.equal(restored.cardCount,generated.cardCount,"reload must restore editable note cards");
