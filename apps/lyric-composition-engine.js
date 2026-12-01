@@ -102,12 +102,15 @@
       if (target && byRole[target]) byRole[target].push(group);
       else unassigned.push(group);
     });
-    const assignedCount = Object.values(byRole).reduce((n, list) => n + list.length, 0);
-    if (!assignedCount && unassigned.length) {
-      unassigned.forEach((group, index) => byRole[["verseA","verseB","chorus","bridge"][index % 4]].push(group));
-    } else {
-      unassigned.forEach((group, index) => byRole[["verseA","verseB","chorus","bridge"][index % 4]].push(group));
-    }
+    const fallbackRoles = ["verseA","verseB","chorus","bridge"];
+    // Keep unsectioned lyric lines in their original order in the song.
+    // Assign contiguous blocks to the four available lyric sections rather
+    // than round-robin lines, which would play line 5 before line 2.
+    unassigned.forEach((group, index) => {
+      const roleIndex = Math.min(fallbackRoles.length - 1,
+        Math.floor(index * fallbackRoles.length / unassigned.length));
+      byRole[fallbackRoles[roleIndex]].push(group);
+    });
 
     const roleRanges = {
       verseA:{ start:16, span:15.3, form:"verseA" }, verseB:{ start:32.7, span:15.3, form:"verseB" },
