@@ -119,11 +119,14 @@
     Object.entries(roleRanges).forEach(([role, range]) => {
       const groups = byRole[role];
       if (!groups.length) return;
-      const phraseSpan = range.span / groups.length;
+      // Reserve an explicit breathing gap between lyric lines instead of filling
+      // the entire section continuously. Keep the gap adaptive for dense sections.
+      const phraseGap = groups.length > 1 ? Math.min(0.7, range.span / (groups.length * 2)) : 0;
+      const phraseSpan = (range.span - phraseGap * (groups.length - 1)) / groups.length;
       groups.forEach((group, groupIndex) => {
         const syllables = Array.isArray(group.syllables) ? group.syllables : [];
         if (!syllables.length) return;
-        const start = range.start + groupIndex * phraseSpan;
+        const start = range.start + groupIndex * (phraseSpan + phraseGap);
         const weights = syllables.map((item, index) =>
           (item.stressed ? 1.35 : 0.78) *
           (item.syllableIndex === 0 ? 1.06 : 1) *
