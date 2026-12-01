@@ -61,6 +61,7 @@ try {
   assert.equal(generated.bars,32,"generated song must retain 32-bar structure");
   assert.equal(generated.phraseIndexes.length,12,"all twelve lyric lines must become distinct phrases");
   assert.deepEqual(generated.phraseIndexes,Array.from({length:12},(_,i)=>i),"phrase indexes must be continuous and ordered");
+  assert.deepEqual(generated.phraseStats.map(p=>p.phrase),Array.from({length:12},(_,i)=>i),"timeline order must match the original lyric line order");
   assert.ok(generated.phraseStats.every(p=>p.noteCount>0&&Number.isFinite(p.startBeat)&&Number.isFinite(p.endBeat)),"every phrase must have notes and a measurable start/end");
   assert.equal(generated.phraseStats.reduce((sum,p)=>sum+p.noteCount,0),generated.lyricNoteCount,"phrase note counts must account for every lyric note");
   assert.ok(generated.phraseStats.every((p,i)=>i===0||p.startBeat>=generated.phraseStats[i-1].endBeat),"phrases must not overlap when ordered by start time");
