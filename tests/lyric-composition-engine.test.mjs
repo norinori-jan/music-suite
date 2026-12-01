@@ -97,6 +97,53 @@ test("LC-08 chorus motif is introduced instrumentally and reprised in the outro"
   assert.ok(outro.every(n=>n.lyricId===null && n.startBeat>=112 && n.motifVariation==="outro-callback"));
 });
 
+test("LC-16 melody notes carry expressive dynamics, articulation and phrase endings", () => {
+  const words = ["The","silver","river","is","calling","us","home"];
+  const group = {role:"DUET",label:"Chorus",text:words.join(" "),phraseIndex:2,
+    syllables:syllables(words,"DUET","Chorus",2)};
+  const result = engine.generate({key:"C",mood:"bittersweet",progression:"pop",phraseGroups:[group]});
+  const notes = result.melody.filter(note=>note.lyricId);
+  assert.equal(notes.length,group.syllables.length,"expressive rendering must not add or remove lyric syllables");
+  assert.ok(notes.every(note=>Number.isFinite(note.velocity)&&note.velocity>=.28&&note.velocity<=.98));
+  assert.ok(notes.every(note=>Number.isInteger(note.vel)&&note.vel>=1&&note.vel<=127));
+  assert.ok(notes.every(note=>["accent","normal","legato","tenuto"].includes(note.articulation)));
+  assert.ok(notes.every(note=>["p","mp","mf","f"].includes(note.dynamicMark)));
+  assert.ok(notes.some(note=>note.articulation==="accent"&&note.stressed));
+  assert.equal(notes.at(-1).articulation,"tenuto","phrase ending must receive a held cadence articulation");
+  assert.equal(notes.at(-1).phraseEnd,true);
+  assert.ok(notes.every(note=>note.phraseIndex===2&&note.phraseId==="phrase-002"));
+});
+
+test("LC-17 mood changes melody dynamics while preserving lyric and phrase identity", () => {
+  const words = ["I","remember","every","light","that","led","me","home"];
+  const group = {role:"A",label:"Mia / A verse",text:words.join(" "),phraseIndex:0,
+    syllables:syllables(words,"A","Mia / A verse",0)};
+  const bright = engine.generate({key:"G",mood:"bright",progression:"warm",phraseGroups:[group]}).melody.filter(note=>note.lyricId);
+  const calm = engine.generate({key:"G",mood:"calm",progression:"warm",phraseGroups:[group]}).melody.filter(note=>note.lyricId);
+  const mean = notes=>notes.reduce((sum,n)=>sum+n.velocity,0)/notes.length;
+  assert.equal(bright.length,calm.length);
+  assert.ok(mean(bright)>mean(calm)+.1,"bright mood should be more dynamically forward than calm mood");
+  assert.deepEqual(bright.map(n=>[n.phraseIndex,n.phraseId,n.word]),calm.map(n=>[n.phraseIndex,n.phraseId,n.word]));
+  assert.ok(bright.some(n=>n.pitch!==calm[bright.findIndex(x=>x.id===n.id)]?.pitch),"mood should influence the melodic contour, not only loudness");
+});
+
+test("LC-18 chorus contour rises toward a hook peak and instrumental callbacks stay expressive but lyric-free", () => {
+  const words = ["We","will","carry","all","the","light","tonight"];
+  const group = {role:"DUET",label:"Chorus",text:words.join(" "),phraseIndex:4,
+    syllables:syllables(words,"DUET","Chorus",4)};
+  const result = engine.generate({key:"C",mood:"hope",progression:"pop",phraseGroups:[group]});
+  const lyric = result.melody.filter(note=>note.lyricId);
+  const hooks = lyric.filter(note=>note.hookPeak);
+  const intro = result.melody.filter(note=>note.sectionRole==="intro");
+  const outro = result.melody.filter(note=>note.sectionRole==="outro");
+  assert.ok(hooks.length>0,"the chorus must have an identifiable hook peak");
+  assert.ok(hooks.some(note=>note.velocity>lyric[0].velocity),"hook peak should receive a dynamic lift");
+  assert.ok(intro.length>0&&outro.length>0);
+  assert.ok([...intro,...outro].every(note=>note.lyricId===null&&note.phraseIndex===null&&note.phraseId===null));
+  assert.ok(intro.every(note=>note.velocity<Math.max(...lyric.map(n=>n.velocity))));
+  assert.ok(outro.every(note=>note.articulation==="tenuto"));
+});
+
 test("LC-15 preserves input order for twelve unsectioned lyric lines", () => {
   const lines = [
     "I walk through morning","The silver river shines","We carry on together",
