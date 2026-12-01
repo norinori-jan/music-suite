@@ -916,20 +916,36 @@ function buildCompositionSketchPackage(){
   const incoming=window.__incomingLyricProject||{};
   const sketch=window.__lyricMusicSketch||{};
   const cards=[...document.querySelectorAll('#canvas .card')];
-  const melody=cards.map((card,index)=>({
-    id:card.dataset.noteId||makeMelodyNoteId(index),
-    lyricId:card.dataset.lyricId||null,
-    note:card.dataset.note||card.querySelector('.note-name')?.textContent?.trim()||card.firstChild?.textContent?.trim()||'',
-    length:Number(card.dataset.length)||4,
-    startBeat:card.dataset.startBeat!==undefined&&card.dataset.startBeat!==''?Number(card.dataset.startBeat):index,
-    lyric:card.dataset.lyric||'',
-    word:card.dataset.word||'',
-    role:card.dataset.lyricRole||'',
-    section:card.dataset.lyricSection||'',
-    phraseIndex:card.dataset.phraseIndex!==undefined&&card.dataset.phraseIndex!==''?Number(card.dataset.phraseIndex):null,
-    phraseId:card.dataset.phraseId||null,
-    color:card.style.backgroundColor||card.dataset.color||''
-  }));
+  const expressiveNotes=Array.isArray(sketch.melody)?sketch.melody:[];
+  const expressiveById=new Map(expressiveNotes.map(note=>[note.id,note]));
+  const melody=cards.map((card,index)=>{
+    const generated=expressiveById.get(card.dataset.noteId||'')||expressiveNotes[index]||{};
+    return {
+      id:card.dataset.noteId||makeMelodyNoteId(index),
+      lyricId:card.dataset.lyricId||null,
+      note:card.dataset.note||card.querySelector('.note-name')?.textContent?.trim()||card.firstChild?.textContent?.trim()||'',
+      length:Number(card.dataset.length)||4,
+      startBeat:card.dataset.startBeat!==undefined&&card.dataset.startBeat!==''?Number(card.dataset.startBeat):index,
+      lyric:card.dataset.lyric||'',
+      word:card.dataset.word||'',
+      role:card.dataset.lyricRole||'',
+      section:card.dataset.lyricSection||'',
+      phraseIndex:card.dataset.phraseIndex!==undefined&&card.dataset.phraseIndex!==''?Number(card.dataset.phraseIndex):null,
+      phraseId:card.dataset.phraseId||null,
+      pitch:Number.isFinite(Number(generated.pitch))?Number(generated.pitch):noteToMidi(card.dataset.note||'C4'),
+      durationBeats:Number.isFinite(Number(generated.durationBeats))?Number(generated.durationBeats):Number(card.dataset.length)||4,
+      velocity:Number.isFinite(Number(generated.velocity))?Number(generated.velocity):.7,
+      vel:Number.isFinite(Number(generated.vel))?Number(generated.vel):89,
+      articulation:generated.articulation||'normal',
+      dynamicMark:generated.dynamicMark||'mf',
+      expression:generated.expression||null,
+      contourDegree:Number.isFinite(Number(generated.contourDegree))?Number(generated.contourDegree):null,
+      phraseProgress:Number.isFinite(Number(generated.phraseProgress))?Number(generated.phraseProgress):null,
+      sectionRole:generated.sectionRole||'',
+      motifId:generated.motifId||'',
+      color:card.style.backgroundColor||card.dataset.color||''
+    };
+  });
   return {
     format:'music-suite-composition-sketch',
     schemaVersion:1,
@@ -1112,7 +1128,7 @@ function generateLyricMusicSketch(){
   };
   const structureText=composition.structure.map(section=>section.label+' '+section.startBar+'–'+section.endBar).join(' / ');
   const result=document.getElementById('lyric-music-result');
-  if(result)result.innerHTML='<strong>32小節の作曲案を生成しました</strong><p>Key: '+escapeHtmlCanvas(key)+' / '+escapeHtmlCanvas(mood)+'</p><p>'+escapeHtmlCanvas(structureText)+'</p><p>'+notes.length+'音のメロディ、'+allSectionChords.length+'小節分の和声を配置しました。プレコーラスで緊張を高め、サビで音域と和声を解放し、サビのモチーフをアウトロに回帰させます。</p><small>歌詞の強勢・重要語・フレーズ終止を反映しています。自然な発音、歌いやすさ、旋律の魅力は実際に再生して調整してください。</small>';
+  if(result)result.innerHTML='<strong>32小節の作曲案を生成しました</strong><p>Key: '+escapeHtmlCanvas(key)+' / '+escapeHtmlCanvas(mood)+'</p><p>'+escapeHtmlCanvas(structureText)+'</p><p>'+notes.length+'音のメロディ、'+allSectionChords.length+'小節分の和声を配置しました。</p><p>強勢語のアクセント、重要語の音域ピーク、フレーズ終止の伸ばし、ムードに応じた強弱と音のつなぎ方を反映しました。サビのモチーフはイントロ・アウトロにも展開します。</p><small>英語の強勢・音節数は推定を含みます。実際の歌唱と再生で最終調整してください。</small>';
   showToast('32小節の構成・和声・メロディを生成しました');
 }
 function saveLyricCanvasProject(){
