@@ -194,8 +194,10 @@ test("LC-14 twelve generated lyric phrases have correct note counts and bounded 
     const range = ranges[rangeIndex];
     phraseIndexes.forEach((phraseIndex, localIndex) => {
       const notes = lyricNotes.filter(note => note.phraseIndex === phraseIndex);
-      const expectedStart = range.start + localIndex * range.span;
-      const expectedEnd = expectedStart + range.span;
+      const phraseGap = Math.min(0.7, range.span / (phraseIndexes.length * 2));
+      const phraseSpan = (range.span - phraseGap * (phraseIndexes.length - 1)) / phraseIndexes.length;
+      const expectedStart = range.start + localIndex * (phraseSpan + phraseGap);
+      const expectedEnd = expectedStart + phraseSpan;
       assert.equal(notes.length, groups[phraseIndex].syllables.length,
         "phrase " + phraseIndex + " must produce one note per syllable");
       assert.ok(notes.length > 0);
