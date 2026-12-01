@@ -36,6 +36,8 @@ try {
   const allLines=[...lines.a,...lines.b,...lines.chorus,...lines.bridge];
   const lyricText=allLines.join("\\n");
   await page.locator("#canvas-lyrics").fill(lyricText);
+  const inputDebug=await page.evaluate(()=>({value:document.getElementById("canvas-lyrics").value,lines:window.LyricCompositionEngine.splitLines(lyricTextRead()),sections:lyricSectionsRead().length}));
+  console.log("LYRIC_INPUT_DEBUG "+JSON.stringify(inputDebug));
   await page.locator('button[onclick="generateLyricMusicSketch()"]').click();
   await page.waitForFunction(()=>Array.isArray(window.__lyricMusicSketch?.melody)&&window.__lyricMusicSketch.melody.length>0,{},{timeout:20000});
   const generated=await page.evaluate(()=>{
