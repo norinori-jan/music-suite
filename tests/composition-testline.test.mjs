@@ -399,10 +399,10 @@ test("TL-32 generated lyric melody follows the current engine timing with breath
   const result = engine.generate({key:"C",mood:"hope",progression:"pop",phraseGroups:groups});
   const lyricNotes = result.melody.filter(note=>note.lyricId);
   const ranges = [
-    {start:16,span:16,section:"verseA",indexes:[0,1,2]},
-    {start:32,span:16,section:"verseB",indexes:[3,4,5]},
+    {start:16,span:15.3,section:"verseA",indexes:[0,1,2]},
+    {start:32.7,span:15.3,section:"verseB",indexes:[3,4,5]},
     {start:64,span:32,section:"chorus",indexes:[6,7,8]},
-    {start:96,span:16,section:"bridge",indexes:[9,10,11]}
+    {start:96.7,span:15.3,section:"bridge",indexes:[9,10,11]}
   ];
   for (const range of ranges) {
     const gap = Math.min(0.7,range.span/(range.indexes.length*2));
