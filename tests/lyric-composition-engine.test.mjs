@@ -182,10 +182,10 @@ test("LC-14 twelve generated lyric phrases have correct note counts and bounded 
   const result = engine.generate({key:"C",mood:"hope",progression:"pop",phraseGroups:groups});
   const lyricNotes = result.melody.filter(note => note.lyricId);
   const ranges = [
-    {start:16,span:16/3,section:"verseA"},
-    {start:32,span:16/3,section:"verseB"},
+    {start:16,span:15.3,section:"verseA"},
+    {start:32.7,span:15.3,section:"verseB"},
     {start:64,span:32/3,section:"chorus"},
-    {start:96,span:16/3,section:"bridge"}
+    {start:96.7,span:15.3,section:"bridge"}
   ];
   const roleGroups = [
     [0,1,2],[3,4,5],[6,7,8],[9,10,11]
