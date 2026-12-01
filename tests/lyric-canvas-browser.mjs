@@ -51,8 +51,8 @@ try {
       phraseIndexes:phrases,
       phraseStats:phrases.map(index=>{
         const ns=lyricNotes.filter(n=>n.phraseIndex===index).sort((a,b)=>a.startBeat-b.startBeat);
-        return {phrase:index,noteCount:ns.length,startBeat:ns[0]?.startBeat,endBeat:Math.max(...ns.map(n=>n.startBeat+n.durationBeats))};
-      }),
+        return {phrase:index,phraseId:ns[0]?.phraseId,section:ns[0]?.section,role:ns[0]?.role,noteCount:ns.length,startBeat:ns[0]?.startBeat,endBeat:Math.max(...ns.map(n=>n.startBeat+n.durationBeats))};
+      }).sort((a,b)=>a.startBeat-b.startBeat),
       cardCount:document.querySelectorAll("#canvas .card").length,
       sections:window.__incomingLyricProject?.sections||null
     };
@@ -62,13 +62,18 @@ try {
   assert.equal(generated.phraseIndexes.length,12,"all twelve lyric lines must become distinct phrases");
   assert.deepEqual(generated.phraseIndexes,Array.from({length:12},(_,i)=>i),"phrase indexes must be continuous and ordered");
   assert.ok(generated.phraseStats.every(p=>p.noteCount>0&&Number.isFinite(p.startBeat)&&Number.isFinite(p.endBeat)),"every phrase must have notes and a measurable start/end");
-  assert.ok(generated.phraseStats.every((p,i)=>i===0||p.startBeat>=generated.phraseStats[i-1].endBeat),"phrases must not overlap");
+  assert.equal(generated.phraseStats.reduce((sum,p)=>sum+p.noteCount,0),generated.lyricNoteCount,"phrase note counts must account for every lyric note");
+  assert.ok(generated.phraseStats.every((p,i)=>i===0||p.startBeat>=generated.phraseStats[i-1].endBeat),"phrases must not overlap when ordered by start time");
   assert.ok(generated.cardCount>0,"generated notes must be rendered as editable cards");
   await page.locator('button[onclick="saveLyricCanvasProject()"]').click();
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("compositionLyricProject")||"null"));
   assert.ok(saved,"save button must persist the lyric composition");
   assert.equal(saved.lyrics,lyricText,"all twelve lyric lines must be saved in order");
   assert.equal(saved.generatedMusic.melody.length,generated.melodyCount,"generated melody must be saved");
+  const savedLyricNotes=saved.generatedMusic.melody.filter(n=>n.lyricId);
+  assert.equal(savedLyricNotes.length,generated.lyricNoteCount,"all lyric notes must be saved");
+  assert.equal(new Set(savedLyricNotes.map(n=>n.phraseIndex)).size,12,"saved melody must retain twelve phrase indexes");
+  assert.ok(saved.notes.filter(n=>n.lyricId).every(n=>Number.isInteger(n.phraseIndex)&&n.phraseId),"saved editable cards must retain phrase identity");
   assert.equal(saved.notes.length,generated.cardCount,"editable note cards must be saved");
   await page.reload({waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>!!window.__savedLyricCanvasProject||!!window.__incomingLyricProject,{},{timeout:10000});
@@ -79,12 +84,16 @@ try {
       melodyCount:window.__lyricMusicSketch?.melody?.length||0,
       phraseIndexes:[...new Set((window.__lyricMusicSketch?.melody||[]).filter(n=>n.lyricId).map(n=>n.phraseIndex))].sort((a,b)=>a-b),
       cardCount:document.querySelectorAll("#canvas .card").length,
+      cardPhraseIndexes:[...new Set([...document.querySelectorAll("#canvas .card")].map(card=>card.dataset.phraseIndex).filter(Boolean).map(Number))].sort((a,b)=>a-b),
+      cardPhraseIds:[...new Set([...document.querySelectorAll("#canvas .card")].map(card=>card.dataset.phraseId).filter(Boolean))],
       lyrics:document.getElementById("canvas-lyrics").value
     };
   });
   assert.equal(restored.sections.length,0,"single-lyric mode should remain a single lyric block");
   assert.equal(restored.melodyCount,generated.melodyCount,"reload must restore the generated melody");
   assert.deepEqual(restored.phraseIndexes,generated.phraseIndexes,"reload must retain phrase identity");
+  assert.deepEqual(restored.cardPhraseIndexes,generated.phraseIndexes,"reload must retain phrase identity on editable cards");
+  assert.equal(restored.cardPhraseIds.length,12,"reload must retain twelve phrase IDs on editable cards");
   assert.equal(restored.cardCount,generated.cardCount,"reload must restore editable note cards");
   assert.equal(restored.lyrics,lyricText,"reload must restore the exact twelve lyric lines in order");
   assert.deepEqual(runtimeErrors,[],"browser runtime errors: "+runtimeErrors.join("\n"));
