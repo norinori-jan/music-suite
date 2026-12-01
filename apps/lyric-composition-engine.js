@@ -104,8 +104,6 @@
     });
     const fallbackRoles = ["verseA","verseB","chorus","bridge"];
     // Keep unsectioned lyric lines in their original order in the song.
-    // Assign contiguous blocks to the four available lyric sections rather
-    // than round-robin lines, which would play line 5 before line 2.
     unassigned.forEach((group, index) => {
       const roleIndex = Math.min(fallbackRoles.length - 1,
         Math.floor(index * fallbackRoles.length / unassigned.length));
@@ -117,83 +115,130 @@
       preChorus:{ start:48, span:16, form:"preChorus" }, chorus:{ start:64, span:32, form:"chorus" },
       bridge:{ start:96.7, span:15.3, form:"bridge" }
     };
-    const contour = [0,2,4,2,3,1,2,4,3,2,1,0];
+    const moodProfiles = {
+      hope:{ baseVelocity:.68, stress:.15, sustain:1.02, pitchLift:.35, legato:.82 },
+      bright:{ baseVelocity:.73, stress:.17, sustain:.9, pitchLift:.55, legato:.68 },
+      bittersweet:{ baseVelocity:.59, stress:.14, sustain:1.16, pitchLift:-.15, legato:.94 },
+      calm:{ baseVelocity:.52, stress:.11, sustain:1.24, pitchLift:-.55, legato:1 }
+    };
+    const profile = moodProfiles[mood] || moodProfiles.bittersweet;
     let motifCounter = 0;
+
+    function phraseArc(role, position, phraseIndex) {
+      const t = Math.max(0, Math.min(1, position));
+      let value;
+      if (role === "chorus") value = 1.15 + 4.65 * Math.sin(Math.PI * Math.pow(t, .88));
+      else if (role === "preChorus") value = .65 + 5.05 * t;
+      else if (role === "bridge") value = .7 + 3.8 * Math.sin(Math.PI * Math.pow(t, .78));
+      else if (role === "verseB") value = .95 + 3.45 * Math.sin(Math.PI * t);
+      else value = 1.1 + 3.15 * Math.sin(Math.PI * t);
+      value += profile.pitchLift + (((Number(phraseIndex) || 0) % 3) - 1) * .28;
+      return Math.max(0, Math.min(6, Math.round(value)));
+    }
+
+    function chordToneDegree(chord, targetDegree) {
+      const candidates = (chord?.tones || []).map(pc => nearestScaleDegree(pc, key, chord));
+      if (!candidates.length) return targetDegree;
+      return candidates.reduce((best, candidate) => {
+        const distance = Math.abs(candidate - targetDegree);
+        return distance < Math.abs(best - targetDegree) ? candidate : best;
+      }, candidates[0]);
+    }
+
     Object.entries(roleRanges).forEach(([role, range]) => {
       const groups = byRole[role];
       if (!groups.length) return;
-      // Reserve an explicit breathing gap between lyric lines instead of filling
-      // the entire section continuously. Keep the gap adaptive for dense sections.
-      const phraseGap = groups.length > 1 ? Math.min(0.7, range.span / (groups.length * 2)) : 0;
+      const phraseGap = groups.length > 1 ? Math.min(.7, range.span / (groups.length * 2)) : 0;
       const phraseSpan = (range.span - phraseGap * (groups.length - 1)) / groups.length;
       groups.forEach((group, groupIndex) => {
         const syllables = Array.isArray(group.syllables) ? group.syllables : [];
         if (!syllables.length) return;
         const start = range.start + groupIndex * (phraseSpan + phraseGap);
         const weights = syllables.map((item, index) =>
-          (item.stressed ? 1.35 : 0.78) *
-          (item.syllableIndex === 0 ? 1.06 : 1) *
-          (index === syllables.length - 1 ? 1.3 : 1)
+          (item.stressed ? 1.42 : .76) *
+          (item.syllableIndex === 0 ? 1.1 : 1) *
+          (item.syllableIndex === item.wordSyllables - 1 ? 1.04 : 1) *
+          (index === syllables.length - 1 ? 1.34 : 1)
         );
         const total = weights.reduce((a,b) => a + b, 0);
-        let cursor = 0, previousDegree = 0;
+        let cursor = 0, previousDegree = null;
         const motifId = "motif-" + (++motifCounter);
+        const phraseText = String(group.text || group.phrase || "");
+        const punctuation = (phraseText.match(/[!?.,;:]\s*$/) || [""])[0].trim();
         syllables.forEach((syllable, index) => {
-          const slot = phraseSpan * weights[index] / Math.max(0.001, total);
+          const slot = phraseSpan * weights[index] / Math.max(.001, total);
           const beat = start + cursor;
           const bar = Math.min(32, Math.floor(beat / 4) + 1);
           const chord = chords[bar - 1] || chords[chords.length - 1];
           const stress = !!syllable.stressed;
           const contentWord = !syllable.functionWord && syllable.syllableIndex === 0;
           const phraseEnd = index === syllables.length - 1;
+          const position = syllables.length <= 1 ? .5 : index / (syllables.length - 1);
+          const targetDegree = phraseArc(role, position, group.phraseIndex ?? groupIndex);
           const isChorus = role === "chorus";
+          const hookPeak = !!(isChorus && stress && contentWord &&
+            position >= .3 && position <= .82 && targetDegree >= 4);
           let degree;
-          if (phraseEnd) degree = role === "chorus" ? 2 : 0;
-          else if (isChorus && stress && contentWord && index >= Math.floor(syllables.length * 0.35) && index <= Math.ceil(syllables.length * 0.8)) degree = 5;
-          else if (stress) {
-            const chordTone = chord.tones[(Math.floor(index / 2) + index) % 3];
-            degree = nearestScaleDegree(chordTone, key, chord);
-          } else {
-            const shape = contour[index % contour.length];
-            degree = (shape + (groupIndex % 2) + (role === "verseB" ? 1 : 0)) % 7;
-          }
-          if (!stress && index > 0) {
-            const delta = ((degree - previousDegree + 3.5) % 7) - 3.5;
-            if (Math.abs(delta) > 2) degree = (previousDegree + Math.sign(delta) * 2 + 7) % 7;
-          }
-          if (phraseEnd) {
-            const cadence = role === "chorus" || role === "bridge" ? 0 : 2;
-            degree = cadence;
+          if (phraseEnd) degree = role === "chorus" || role === "bridge" ? 0 : 2;
+          else if (hookPeak) degree = 5;
+          else if (stress) degree = chordToneDegree(chord, targetDegree);
+          else degree = targetDegree;
+
+          if (previousDegree !== null && !phraseEnd && !hookPeak) {
+            const maxStep = stress ? 3 : 2;
+            const delta = degree - previousDegree;
+            if (Math.abs(delta) > maxStep) degree = previousDegree + Math.sign(delta) * maxStep;
+            degree = Math.max(0, Math.min(6, degree));
           }
           previousDegree = degree;
-          const sectionBaseOctave = role === "chorus" ? 5 : role === "preChorus" ? 4 : 4;
-          let octave = sectionBaseOctave;
-          if (mood === "calm" || mood === "bittersweet") octave = role === "chorus" ? 5 : 4;
-          if (role === "chorus" && isChorus && stress && contentWord && degree === 5) octave = 5;
+
+          let octave = role === "chorus" ? 5 : 4;
+          if (role === "preChorus" && position > .62 && (mood === "hope" || mood === "bright")) octave = 5;
+          if ((mood === "calm" || mood === "bittersweet") && role !== "chorus") octave = 4;
+          if (hookPeak && (mood === "hope" || mood === "bright")) octave = 5;
           const midi = 60 + root + scale[degree] + (octave - 4) * 12;
-          const duration = Math.max(0.28, Math.min(slot * (stress ? 0.9 : 0.76), phraseEnd ? 1.8 : 1.35));
+
+          const sectionBoost = role === "chorus" ? .075 : role === "preChorus" ? .035 : role === "bridge" ? -.025 : 0;
+          const phraseDynamic = Math.sin(Math.PI * position) * .045;
+          const stressBoost = stress ? profile.stress : -.035;
+          const contentBoost = contentWord ? .055 : 0;
+          const hookBoost = hookPeak ? .085 : 0;
+          const cadenceAdjust = phraseEnd ? -.035 : 0;
+          const velocity = Math.max(.28, Math.min(.98,
+            profile.baseVelocity + sectionBoost + phraseDynamic + stressBoost +
+            contentBoost + hookBoost + cadenceAdjust
+          ));
+          const sustainFactor = phraseEnd ? profile.sustain * (punctuation === "!" ? 1.12 : 1.04) : profile.legato;
+          const durationBase = slot * (stress ? .9 : .75) * sustainFactor;
+          const duration = Math.max(.24, Math.min(slot * .94, phraseEnd ? 2.25 : 1.42, durationBase));
+          const articulation = phraseEnd ? "tenuto" : stress ? "accent" : profile.legato > .9 ? "legato" : "normal";
+          const dynamicMark = velocity >= .84 ? "f" : velocity >= .7 ? "mf" : velocity >= .56 ? "mp" : "p";
+          const noteIndex = notes.length + 1;
           notes.push({
-            id:"melody-" + String(notes.length + 1).padStart(4,"0"), note:midiName(midi),
-            pitch:midi, startBeat:+beat.toFixed(4), length:+Math.min(duration, slot * 0.94).toFixed(4),
-            word:syllable.word || "", lyric:group.text || group.phrase || "",
+            id:"melody-" + String(noteIndex).padStart(4,"0"), note:midiName(midi),
+            pitch:midi, startBeat:+beat.toFixed(4), length:+duration.toFixed(4),
+            word:syllable.word || "", lyric:phraseText,
             role:group.role || role, section:group.label || role, sectionRole:role,
-            lyricId:"lyric-" + String(notes.length + 1).padStart(4,"0"),
+            lyricId:"lyric-" + String(noteIndex).padStart(4,"0"),
             syllableIndex:syllable.syllableIndex || 0, wordSyllables:syllable.wordSyllables || 1,
-            stressed:stress, importantWord:contentWord, phraseIndex:Number.isInteger(group.phraseIndex)?group.phraseIndex:groupIndex,
+            stressed:stress, importantWord:contentWord,
+            phraseIndex:Number.isInteger(group.phraseIndex)?group.phraseIndex:groupIndex,
             phraseId:group.phraseId||("phrase-"+String(Number.isInteger(group.phraseIndex)?group.phraseIndex:groupIndex).padStart(3,"0")),
             phraseEnd, motifId, motifVariation:groupIndex ? "variation" : "statement",
-            hookPeak:!!(isChorus && stress && contentWord && degree === 5)
+            hookPeak, contourDegree:degree, phraseProgress:+position.toFixed(3),
+            velocity:+velocity.toFixed(3), vel:Math.round(velocity * 127),
+            articulation, dynamicMark, expression:{stress:stress?1:0,contentWord:contentWord?1:0,phraseArc:+position.toFixed(3),sectionEnergy:role==="chorus"?1:role==="preChorus"?.78:role==="bridge"?.62:.42}
           });
           cursor += slot;
         });
       });
     });
 
-    // A short instrumental callback closes the song without duplicating lyric assignments.
-    // Reuse the chorus hook as an instrumental intro motif, transposed down for a restrained opening.
+    // Instrumental callbacks reuse the chorus motif but are quieter than the sung hook.
     const introMotif = notes.filter(note => note.sectionRole === "chorus" && note.stressed).slice(0, 4);
     if (introMotif.length) {
       introMotif.forEach((note, index) => {
+        const velocity = Math.max(.28, note.velocity * .78);
         notes.push({
           ...note, id:"melody-" + String(notes.length + 1).padStart(4,"0"),
           pitch:note.pitch - 12, note:midiName(note.pitch - 12),
@@ -201,7 +246,8 @@
           role:"INTRO", section:"Intro", sectionRole:"intro", phraseIndex:null, phraseId:null,
           syllableIndex:0, wordSyllables:0, stressed:false, importantWord:false,
           motifVariation:"intro-statement", phraseEnd:index === introMotif.length - 1,
-          hookPeak:false
+          hookPeak:false, velocity:+velocity.toFixed(3), vel:Math.round(velocity*127),
+          articulation:"legato", dynamicMark:"mp", expression:{stress:0,contentWord:0,phraseArc:0,sectionEnergy:.28}
         });
       });
     }
@@ -210,13 +256,15 @@
     if (outroMotif.length) {
       outroMotif.forEach((note, index) => {
         const beat = 112 + index * 2;
+        const velocity = Math.max(.28, note.velocity * .7);
         notes.push({
           ...note, id:"melody-" + String(notes.length + 1).padStart(4,"0"),
           startBeat:beat, length:1.5, lyric:"", word:"", lyricId:null,
           role:"OUTRO", section:"Outro", sectionRole:"outro", phraseIndex:null, phraseId:null,
           syllableIndex:0, wordSyllables:0, stressed:false, importantWord:false,
           motifVariation:"outro-callback", phraseEnd:index === outroMotif.length - 1,
-          hookPeak:false
+          hookPeak:false, velocity:+velocity.toFixed(3), vel:Math.round(velocity*127),
+          articulation:"tenuto", dynamicMark:"mp", expression:{stress:0,contentWord:0,phraseArc:1,sectionEnergy:.3}
         });
       });
     }
