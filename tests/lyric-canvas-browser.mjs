@@ -34,7 +34,7 @@ try {
   await page.goto("http://127.0.0.1:4173/apps/composition-canvas.html",{waitUntil:"domcontentloaded"});
   await page.evaluate(()=>localStorage.clear());
   const allLines=[...lines.a,...lines.b,...lines.chorus,...lines.bridge];
-  const lyricText=allLines.join("\\n");
+  const lyricText=allLines.join("\n");
   await page.locator("#canvas-lyrics").fill(lyricText);
   const inputDebug=await page.evaluate(()=>({value:document.getElementById("canvas-lyrics").value,lines:window.LyricCompositionEngine.splitLines(lyricTextRead()),sections:lyricSectionsRead().length}));
   console.log("LYRIC_INPUT_DEBUG "+JSON.stringify(inputDebug));
@@ -86,7 +86,7 @@ try {
   assert.equal(restored.melodyCount,generated.melodyCount,"reload must restore the generated melody");
   assert.deepEqual(restored.phraseIndexes,generated.phraseIndexes,"reload must retain phrase identity");
   assert.equal(restored.cardCount,generated.cardCount,"reload must restore editable note cards");
-  assert.deepEqual(restored.lyrics,{a:lines.a.join("\n"),b:lines.b.join("\n"),chorus:lines.chorus.join("\n"),bridge:lines.bridge.join("\n")},"reload must restore the exact twelve lyric lines");
+  assert.equal(restored.lyrics,lyricText,"reload must restore the exact twelve lyric lines in order");
   assert.deepEqual(runtimeErrors,[],"browser runtime errors: "+runtimeErrors.join("\n"));
   console.log("LYRIC_CANVAS_BROWSER_OK "+JSON.stringify({generated,restored,runtimeErrors:runtimeErrors.length}));
 } finally {
