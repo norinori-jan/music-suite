@@ -301,11 +301,26 @@
     };
   }
 
+  function generateVariants(options) {
+    const input = options || {};
+    const profiles = [
+      { id:"A", label:"A · Warm", mood:"hope", character:"温かく自然。なだらかな上昇と歌いやすい着地" },
+      { id:"B", label:"B · Dramatic", mood:"bright", character:"広い高低差。サビの高揚と明るいフック" },
+      { id:"C", label:"C · Afterglow", mood:"bittersweet", character:"余韻を残す下降線。長めの語尾と柔らかな表情" },
+      { id:"D", label:"D · Calm", mood:"calm", character:"音域を抑えた静かな流れ。間を感じる穏やかな旋律" }
+    ];
+    const variants = profiles.map(profile => {
+      const composition = generate({ ...input, mood:profile.mood });
+      return { id:profile.id, label:profile.label, mood:profile.mood, character:profile.character, melody:composition.melody, quality:composition.quality };
+    });
+    const reference = generate({ ...input, mood:input.mood || "bittersweet" });
+    return { bars:reference.bars, timeSig:reference.timeSig, key:reference.key, mode:reference.mode, progression:input.progression || "pop", structure:reference.structure, chordSections:reference.chordSections, chords:reference.chords, variants, method:"four-melody-options-v1" };
+  }
   function splitLines(value) {
     return String(value || "").split(/\r?\n+/).map(line => line.trim()).filter(Boolean);
   }
 
-  const api = { generate, splitLines, form:FORM.map(item => ({...item})), scales:SCALES, progressions:PROGRESSIONS };
+  const api = { generate, generateVariants, splitLines, form:FORM.map(item => ({...item})), scales:SCALES, progressions:PROGRESSIONS };
   root.LyricCompositionEngine = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
