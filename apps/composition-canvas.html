@@ -1201,6 +1201,7 @@ function restoreLyricCanvasProject(project){
   window.__incomingLyricProject=project;window.__musicProjectId=project.projectId||window.__musicProjectId||('song-'+Date.now());
   window.__lyricMusicSketch=project.generatedMusic||null;
   restoreChordProgressionInput(window.__lyricMusicSketch);
+  if(Array.isArray(window.__lyricMusicSketch?.melodyVariants))renderMelodyVariants(window.__lyricMusicSketch.melodyVariants,window.__lyricMusicSketch.selectedMelodyVariant||'A');
   document.getElementById('lyric-panel').classList.add('show');
   document.getElementById('lyric-meta').textContent=(project.title||project.name||'English lyric')+' · '+(project.bpm||120)+' BPM · '+(project.emotion||'neutral')+(project.generatedMusicStale?' · 歌詞変更あり：再生成が必要':'');
   if(Array.isArray(project.sections)&&project.sections.length){lyricSectionsWrite(project.sections);document.getElementById('canvas-lyrics').value=''}
