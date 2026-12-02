@@ -182,6 +182,13 @@
   </div>
   <p style="font-size:12px;opacity:.75">歌詞だけでも保存できます。メロディ候補を生成すると、音符カードとコード進行を追加できます。生成結果は必ず聴いて調整してください。</p>
 </section>
+<section id="melody-variant-panel" style="display:none;margin:14px 0;padding:14px;border:1px solid #397b83;border-radius:10px;background:#10252b;color:#e8fbff">
+<h3 style="margin:0 0 6px">🎼 4つのメロディ案を聴き比べる</h3>
+<p style="font-size:12px;opacity:.85;margin:0 0 10px">同じ歌詞・キー・コード進行で旋律の輪郭と表情を変えた4案です。試聴音量は共通です。選択した案が音符カード・保存・BEAT//LABへの受け渡しに反映されます。</p>
+<div id="melody-variant-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px"></div>
+<div id="melody-variant-status" aria-live="polite" style="font-size:12px;margin-top:9px">4案の生成待ちです。</div>
+<small style="display:block;margin-top:7px;opacity:.72">※比較プレビューは旋律・音程・リズムの確認用です。完成音源の音色や編曲品質を保証するものではありません。</small>
+</section>
 <section id="note-sequence-player" style="margin:14px 0;padding:14px;border:1px solid #397b83;border-radius:10px;background:#10252b;color:#e8fbff">
   <h3 style="margin:0 0 8px">🎹 音符列を貼り付けて聴く</h3>
   <p style="font-size:12px;opacity:.85">音符だけでも貼り付けできます：C4, E4, G4, D4（音価の指定がない音符は1拍）。長さを指定する場合：C4×4, E4×2（×の後ろは拍数）</p>
@@ -1094,12 +1101,13 @@ function generateLyricMusicSketch(){
   const phraseGroups=sourceLines.map((line,phraseIndex)=>({...line,phraseIndex,syllables:lyricBuildSyllables(line.text,line.role,line.label,phraseIndex)})).filter(line=>line.syllables.length);
   if(!phraseGroups.length){showToast('英語の単語を読み取れませんでした');return}
   let composition;
-  try{composition=window.LyricCompositionEngine.generate({key,mood,progression,phraseGroups})}
+  try{composition=window.LyricCompositionEngine.generateVariants({key,mood,progression,phraseGroups})}
   catch(error){showToast('作曲エンジンで生成できません: '+error.message);return}
+  const selectedVariant=composition.variants.find(variant=>variant.id==='A')||composition.variants[0];
   const bars=32,beatsPerBar=4;
   const chordSections=composition.chordSections;
   const allSectionChords=composition.chords;
-  const notes=composition.melody;
+  const notes=selectedVariant.melody;
   if(!notes.length){showToast('メロディを作れる英語の音節がありません');return}
   const chordText=allSectionChords.map(item=>item.chord).join(', ');
   const chordInput=document.getElementById('chord-progression-input');if(chordInput)chordInput.value=chordText;
@@ -1130,6 +1138,56 @@ function generateLyricMusicSketch(){
   const result=document.getElementById('lyric-music-result');
   if(result)result.innerHTML='<strong>32小節の作曲案を生成しました</strong><p>Key: '+escapeHtmlCanvas(key)+' / '+escapeHtmlCanvas(mood)+'</p><p>'+escapeHtmlCanvas(structureText)+'</p><p>'+notes.length+'音のメロディ、'+allSectionChords.length+'小節分の和声を配置しました。</p><p>強勢語のアクセント、重要語の音域ピーク、フレーズ終止の伸ばし、ムードに応じた強弱と音のつなぎ方を反映しました。サビのモチーフはイントロ・アウトロにも展開します。</p><small>英語の強勢・音節数は推定を含みます。実際の歌唱と再生で最終調整してください。</small>';
   showToast('32小節の構成・和声・メロディを生成しました');
+}
+function renderMelodyVariants(variants,selectedId){
+ const panel=document.getElementById('melody-variant-panel'),host=document.getElementById('melody-variant-cards'),status=document.getElementById('melody-variant-status');
+ if(!panel||!host)return;host.replaceChildren();
+ const colors={A:'#254a3d',B:'#4b3b60',C:'#344b63',D:'#4d4a35'};
+ (variants||[]).forEach(variant=>{
+  const card=document.createElement('article');card.style.cssText='min-width:0;padding:11px;border:1px solid #47727a;border-radius:8px;background:'+colors[variant.id]+';display:flex;flex-direction:column;gap:8px';
+  const title=document.createElement('strong');title.textContent=variant.label;
+  const description=document.createElement('p');description.textContent=variant.character;description.style.cssText='font-size:12px;margin:0;min-height:36px';
+  const count=document.createElement('small');count.textContent=variant.melody.filter(n=>n.lyricId).length+'音節 · 32小節 · '+variant.mood;
+  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap';
+  const audition=document.createElement('button');audition.type='button';audition.textContent='▶ この案を試聴';audition.onclick=()=>playMelodyVariant(variant.id);
+  const choose=document.createElement('button');choose.type='button';choose.textContent=variant.id===selectedId?'選択中':'この案を採用';choose.className=variant.id===selectedId?'primary':'';
+  choose.onclick=()=>selectMelodyVariant(variant.id);actions.append(audition,choose);card.append(title,description,count,actions);host.appendChild(card);
+ });
+ panel.style.display='block';if(status)status.textContent='4案を生成しました。試聴して採用する旋律を選んでください。';
+}
+function selectMelodyVariant(id){
+ const sketch=window.__lyricMusicSketch||{},variant=(sketch.melodyVariants||[]).find(item=>item.id===id);
+ if(!variant){showToast('選択するメロディ案が見つかりません');return false;}
+ stopNoteSequence();const notes=variant.melody.map(note=>({...note}));
+ window.__lyricMusicSketch={...sketch,melody:notes,selectedMelodyVariant:id,melodyQuality:variant.quality};
+ state.lastNotes=notes.map(note=>({id:note.id,note:note.note,length:Number(note.length)*4,startBeat:note.startBeat,lyricId:note.lyricId,lyric:note.lyric,word:note.word,phraseIndex:note.phraseIndex,phraseId:note.phraseId,lyricRole:note.role,lyricSection:note.section}));
+ renderNoteCards(state.lastNotes,(window.__incomingLyricProject||{}).title||'Lyric composition · '+variant.id);
+ const cards=[...document.querySelectorAll('#canvas .card')];
+ cards.forEach((card,index)=>{const note=notes[index];if(!note)return;card.dataset.noteId=note.id;card.dataset.startBeat=String(note.startBeat);card.dataset.lyricId=note.lyricId||'';card.dataset.lyric=note.lyric||'';card.dataset.lyricRole=note.role||'';card.dataset.lyricSection=note.section||'';card.dataset.word=note.word||'';card.dataset.phraseIndex=String(note.phraseIndex??'');card.dataset.phraseId=note.phraseId||'';});
+ renderMelodyVariants(sketch.melodyVariants,id);
+ const status=document.getElementById('melody-variant-status');if(status)status.textContent=variant.label+' を採用しました。音符カード・保存・送信に反映されています。';
+ return true;
+}
+async function playMelodyVariant(id){
+ const variant=(window.__lyricMusicSketch?.melodyVariants||[]).find(item=>item.id===id);
+ if(!variant){showToast('試聴するメロディ案がありません');return false;}
+ stopNoteSequence();const status=document.getElementById('melody-variant-status'),AudioCtx=window.AudioContext||window.webkitAudioContext;
+ if(!AudioCtx){if(status)status.textContent='このブラウザはWeb Audioに対応していません。';return false;}
+ if(!noteSequenceAudio||noteSequenceAudio.state==='closed')noteSequenceAudio=new AudioCtx();
+ await noteSequenceAudio.resume();
+ const ctx=noteSequenceAudio,bpm=Math.max(40,Math.min(220,Number(document.getElementById('note-sequence-bpm')?.value)||120)),beatSeconds=60/bpm;
+ const lyricNotes=variant.melody.filter(note=>note.lyricId&&Number.isFinite(Number(note.pitch))&&Number(note.durationBeats)>0);let scheduled=ctx.currentTime+.08;
+ lyricNotes.forEach(note=>{
+  const at=ctx.currentTime+.08+Number(note.startBeat)*beatSeconds,duration=Number(note.durationBeats)*beatSeconds;
+  const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='triangle';osc.frequency.setValueAtTime(440*Math.pow(2,(Number(note.pitch)-69)/12),at);
+  const level=.11*Math.max(.55,Math.min(1.15,Number(note.velocity)||.7));
+  gain.gain.setValueAtTime(.0001,at);gain.gain.linearRampToValueAtTime(level,at+.018);gain.gain.setValueAtTime(level,Math.max(at+.025,at+duration-.045));gain.gain.linearRampToValueAtTime(.0001,at+duration);
+  osc.connect(gain);gain.connect(ctx.destination);osc.start(at);osc.stop(at+duration+.025);noteSequenceNodes.push(osc);scheduled=Math.max(scheduled,at+duration);
+ });
+ if(status)status.textContent=variant.label+' を共通音量で試聴中（歌唱音節 '+lyricNotes.length+'音）。';
+ const token=window.__melodyPreviewToken=(window.__melodyPreviewToken||0)+1;
+ window.setTimeout(()=>{if(token===window.__melodyPreviewToken&&status)status.textContent=variant.label+' の試聴が終わりました。';},Math.max(0,(scheduled-ctx.currentTime)*1000)+150);
+ return true;
 }
 function saveLyricCanvasProject(){
   const incoming=window.__incomingLyricProject||{},cards=[...document.querySelectorAll('#canvas .card')];
@@ -1190,6 +1248,7 @@ function parseNoteSequenceText(raw) {
   return notes;
 }
 function stopNoteSequence() {
+  window.__melodyPreviewToken=(window.__melodyPreviewToken||0)+1;
   noteSequenceNodes.forEach(node => { try { node.stop(); } catch (_) {} });
   noteSequenceNodes = [];
   const status = document.getElementById('note-sequence-status');
