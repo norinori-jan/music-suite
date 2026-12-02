@@ -132,7 +132,15 @@
       else if (role === "bridge") value = .7 + 3.8 * Math.sin(Math.PI * Math.pow(t, .78));
       else if (role === "verseB") value = .95 + 3.45 * Math.sin(Math.PI * t);
       else value = 1.1 + 3.15 * Math.sin(Math.PI * t);
-      value += profile.pitchLift + (((Number(phraseIndex) || 0) % 3) - 1) * .28;
+
+      // Mood changes the direction and movement of the line, not just its loudness.
+      const contour = mood === "hope" ? .9*t + .22*Math.sin(2*Math.PI*t)
+        : mood === "bright" ? .68*Math.sin(2*Math.PI*t) + .18*t
+        : mood === "calm" ? -.38*Math.sin(Math.PI*t)
+        : -.78*t + .2*Math.sin(2*Math.PI*t);
+      const motifOffsets = [0,.62,-.48,.32];
+      const motifOffset = motifOffsets[((Number(phraseIndex)||0)%motifOffsets.length+motifOffsets.length)%motifOffsets.length];
+      value += profile.pitchLift + contour + motifOffset;
       return Math.max(0, Math.min(6, Math.round(value)));
     }
 
@@ -179,8 +187,15 @@
           const hookPeak = !!(isChorus && stress && contentWord &&
             position >= .3 && position <= .82 && targetDegree >= 4);
           let degree;
-          if (phraseEnd) degree = role === "chorus" || role === "bridge" ? 0 : 2;
-          else if (hookPeak) degree = 5;
+          if (phraseEnd) {
+            const cadenceTargets = {
+              verseA:[2,4,0,2], verseB:[4,2,0,2], preChorus:[2,4,5,5],
+              chorus:[0,4,2,0], bridge:[2,4,0,2]
+            };
+            const targets = cadenceTargets[role] || cadenceTargets.verseA;
+            const target = targets[((Number(group.phraseIndex)||groupIndex)%targets.length+targets.length)%targets.length];
+            degree = chordToneDegree(chord,target);
+          } else if (hookPeak) degree = 5;
           else if (stress) degree = chordToneDegree(chord, targetDegree);
           else degree = targetDegree;
 
@@ -216,7 +231,7 @@
           const noteIndex = notes.length + 1;
           notes.push({
             id:"melody-" + String(noteIndex).padStart(4,"0"), note:midiName(midi),
-            pitch:midi, startBeat:+beat.toFixed(4), length:+duration.toFixed(4),
+            pitch:midi, startBeat:+beat.toFixed(4), length:+duration.toFixed(4), durationBeats:+duration.toFixed(4),
             word:syllable.word || "", lyric:phraseText,
             role:group.role || role, section:group.label || role, sectionRole:role,
             lyricId:"lyric-" + String(noteIndex).padStart(4,"0"),
@@ -242,7 +257,7 @@
         notes.push({
           ...note, id:"melody-" + String(notes.length + 1).padStart(4,"0"),
           pitch:note.pitch - 12, note:midiName(note.pitch - 12),
-          startBeat:index * 2, length:1.5, lyric:"", word:"", lyricId:null,
+          startBeat:index * 2, length:1.5, durationBeats:1.5, lyric:"", word:"", lyricId:null,
           role:"INTRO", section:"Intro", sectionRole:"intro", phraseIndex:null, phraseId:null,
           syllableIndex:0, wordSyllables:0, stressed:false, importantWord:false,
           motifVariation:"intro-statement", phraseEnd:index === introMotif.length - 1,
@@ -259,7 +274,7 @@
         const velocity = Math.max(.28, note.velocity * .7);
         notes.push({
           ...note, id:"melody-" + String(notes.length + 1).padStart(4,"0"),
-          startBeat:beat, length:1.5, lyric:"", word:"", lyricId:null,
+          startBeat:beat, length:1.5, durationBeats:1.5, lyric:"", word:"", lyricId:null,
           role:"OUTRO", section:"Outro", sectionRole:"outro", phraseIndex:null, phraseId:null,
           syllableIndex:0, wordSyllables:0, stressed:false, importantWord:false,
           motifVariation:"outro-callback", phraseEnd:index === outroMotif.length - 1,
