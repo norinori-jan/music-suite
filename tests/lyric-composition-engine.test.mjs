@@ -145,6 +145,34 @@ test("LC-18 chorus contour rises toward a hook peak and instrumental callbacks s
   assert.ok(outro.every(note=>note.articulation==="tenuto"));
 });
 
+test("LC-19 four moods create distinct melodic contours with chord-tone phrase cadences", () => {
+  const words=["I","remember","every","light","that","led","me","home"];
+  const group={role:"A",label:"Mia / A verse",text:words.join(" "),phraseIndex:1,
+    syllables:syllables(words,"A","Mia / A verse",1)};
+  const moods=["hope","bright","bittersweet","calm"];
+  const results=moods.map(mood=>engine.generate({key:"C",mood,progression:"warm",phraseGroups:[group]}));
+  const contours=results.map(result=>result.melody.filter(n=>n.lyricId).map(n=>n.pitch));
+  const unique=new Set(contours.map(contour=>contour.join(",")));
+  assert.equal(unique.size,4,"each mood should produce a recognizably different melodic contour");
+  results.forEach(result=>{
+    const last=result.melody.filter(n=>n.lyricId).at(-1);
+    const chord=result.chords[Math.floor(last.startBeat/4)];
+    assert.ok(chord.tones.includes(last.pitch%12),"phrase ending should land on a current chord tone");
+  });
+});
+
+test("LC-20 generated note durations are explicit and suitable for the playback handoff", () => {
+  const words=["The","quiet","river","carries","me","home"];
+  const group={role:"DUET",label:"Chorus",text:words.join(" "),phraseIndex:3,
+    syllables:syllables(words,"DUET","Chorus",3)};
+  const result=engine.generate({key:"G",mood:"calm",progression:"pop",phraseGroups:[group]});
+  const lyric=result.melody.filter(n=>n.lyricId);
+  assert.ok(lyric.every(n=>Number.isFinite(n.durationBeats)&&n.durationBeats>0));
+  assert.deepEqual(lyric.map(n=>n.durationBeats),lyric.map(n=>n.length));
+  assert.ok(lyric.every(n=>n.durationBeats<=1.8));
+  assert.ok(result.melody.filter(n=>!n.lyricId).every(n=>Number.isFinite(n.durationBeats)&&n.durationBeats>0));
+});
+
 test("LC-15 preserves input order for twelve unsectioned lyric lines", () => {
   const lines = [
     "I walk through morning","The silver river shines","We carry on together",
