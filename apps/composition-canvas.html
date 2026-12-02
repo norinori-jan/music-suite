@@ -933,7 +933,7 @@ function buildCompositionSketchPackage(){
       phraseIndex:card.dataset.phraseIndex!==undefined&&card.dataset.phraseIndex!==''?Number(card.dataset.phraseIndex):null,
       phraseId:card.dataset.phraseId||null,
       pitch:Number.isFinite(Number(generated.pitch))?Number(generated.pitch):noteToMidi(card.dataset.note||'C4'),
-      durationBeats:Number.isFinite(Number(generated.durationBeats))?Number(generated.durationBeats):Number(card.dataset.length)||4,
+      durationBeats:Number.isFinite(Number(card.dataset.length))&&Number(card.dataset.length)>0?Number(card.dataset.length)/4:(Number(generated.durationBeats)||1),
       velocity:Number.isFinite(Number(generated.velocity))?Number(generated.velocity):.7,
       vel:Number.isFinite(Number(generated.vel))?Number(generated.vel):89,
       articulation:generated.articulation||'normal',
