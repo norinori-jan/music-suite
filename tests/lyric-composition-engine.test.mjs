@@ -322,3 +322,28 @@ test("LC-14 twelve generated lyric phrases have correct note counts and bounded 
   });
   assert.equal(new Set(lyricNotes.map(note => note.phraseIndex)).size,12);
 });
+
+test("LC-21 four melody options share key, chord progression and lyric syllable identity", () => {
+  const words=["I","remember","every","light","that","led","me","home"];
+  const group={role:"A",label:"Mia / A verse",text:words.join(" "),phraseIndex:1,syllables:syllables(words,"A","Mia / A verse",1)};
+  const result=engine.generateVariants({key:"C",progression:"warm",phraseGroups:[group]});
+  assert.equal(result.variants.length,4);
+  assert.deepEqual(result.variants.map(v=>v.id),["A","B","C","D"]);
+  assert.ok(result.variants.every(v=>v.melody.filter(n=>n.lyricId).length===words.length));
+  assert.ok(result.variants.every(v=>v.melody.filter(n=>n.lyricId).map(n=>n.word).join("|")===words.join("|")));
+  assert.ok(result.variants.every(v=>v.melody.filter(n=>n.lyricId).at(-1).phraseEnd));
+  assert.deepEqual(result.variants.map(v=>v.mood),["hope","bright","bittersweet","calm"]);
+  assert.deepEqual(result.variants.map(v=>v.melody.filter(n=>n.lyricId).map(n=>n.pitch).join("," )).length,4);
+});
+
+test("LC-22 four melody options are deterministic and do not mutate source lyrics or harmony", () => {
+  const words=["We","will","carry","all","the","light"];
+  const group={role:"DUET",label:"Chorus",text:words.join(" "),phraseIndex:4,syllables:syllables(words,"DUET","Chorus",4)};
+  const input={key:"G",progression:"pop",phraseGroups:[group]};
+  const before=JSON.stringify(input);
+  const first=engine.generateVariants(input), second=engine.generateVariants(input);
+  assert.equal(JSON.stringify(input),before);
+  assert.deepEqual(first.variants.map(v=>v.melody.map(n=>[n.pitch,n.startBeat,n.length])),second.variants.map(v=>v.melody.map(n=>[n.pitch,n.startBeat,n.length])));
+  assert.equal(new Set(first.variants.map(v=>v.melody.filter(n=>n.lyricId).map(n=>n.pitch).join(","))).size,4);
+  assert.ok(first.variants.every(v=>v.melody.every(n=>Number.isFinite(n.durationBeats)&&n.durationBeats>0)));
+});
