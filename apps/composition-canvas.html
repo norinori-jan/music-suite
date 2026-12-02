@@ -1130,7 +1130,7 @@ function generateLyricMusicSketch(){
   window.__lyricMusicSketch={
     key,mode:composition.mode,mood,progression,bars,timeSig:4,sourceLyrics:text,
     structure:composition.structure,chordSections,chords:allSectionChords,
-    melody:notes.map(note=>({...note,pitch:note.note,durationBeats:note.length})),
+    melody:notes.map(note=>({...note,durationBeats:note.length})),
     method:composition.method,melodyQuality:composition.quality,
     warning:'32小節の区間構成・和声展開・モチーフ変奏を使った作曲案です。英語の音節と強勢は推定を含むため、歌唱試聴で最終調整してください。'
   };
