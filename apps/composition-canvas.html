@@ -1137,7 +1137,8 @@ function generateLyricMusicSketch(){
   const structureText=composition.structure.map(section=>section.label+' '+section.startBar+'–'+section.endBar).join(' / ');
   const result=document.getElementById('lyric-music-result');
   if(result)result.innerHTML='<strong>32小節の作曲案を生成しました</strong><p>Key: '+escapeHtmlCanvas(key)+' / '+escapeHtmlCanvas(mood)+'</p><p>'+escapeHtmlCanvas(structureText)+'</p><p>'+notes.length+'音のメロディ、'+allSectionChords.length+'小節分の和声を配置しました。</p><p>強勢語のアクセント、重要語の音域ピーク、フレーズ終止の伸ばし、ムードに応じた強弱と音のつなぎ方を反映しました。サビのモチーフはイントロ・アウトロにも展開します。</p><small>英語の強勢・音節数は推定を含みます。実際の歌唱と再生で最終調整してください。</small>';
-  showToast('32小節の構成・和声・メロディを生成しました');
+  renderMelodyVariants(composition.variants,selectedVariant.id);
+  showToast('同じ歌詞・和声から4つのメロディ案を生成しました');
 }
 function renderMelodyVariants(variants,selectedId){
  const panel=document.getElementById('melody-variant-panel'),host=document.getElementById('melody-variant-cards'),status=document.getElementById('melody-variant-status');
