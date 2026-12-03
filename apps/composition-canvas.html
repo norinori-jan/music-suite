@@ -1144,7 +1144,7 @@ function generateLyricMusicSketch(){
 }
 function renderMelodyVariants(variants,selectedId){
  const panel=document.getElementById('melody-variant-panel'),host=document.getElementById('melody-variant-cards'),status=document.getElementById('melody-variant-status');
- if(!panel||!host)return;host.replaceChildren();
+ if(!panel||!host||typeof host.replaceChildren!=='function')return;host.replaceChildren();
  const colors={A:'#254a3d',B:'#4b3b60',C:'#344b63',D:'#4d4a35'};
  (variants||[]).forEach(variant=>{
   const card=document.createElement('article');card.style.cssText='min-width:0;padding:11px;border:1px solid #47727a;border-radius:8px;background:'+colors[variant.id]+';display:flex;flex-direction:column;gap:8px';
