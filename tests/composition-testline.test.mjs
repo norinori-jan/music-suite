@@ -1707,7 +1707,7 @@ test("TL-103 varied English lyrics generate syllable-linked melodies with singab
     );
     generate();
     const sketch=window.__lyricMusicSketch,allMelody=sketch?.melody||[],melody=allMelody.filter(note=>note.lyricId);
-    assert.deepEqual(sketch.melodyVariants.map(variant=>variant.id),["A","B","C","D"],"all four melody variants must be retained");
+    assert.deepEqual(Array.from(sketch.melodyVariants,variant=>variant.id),["A","B","C","D"],"all four melody variants must be retained");
     assert.ok(sketch.melodyVariants.every(variant=>variant.melody.length>0),"each variant must retain a complete melody");
     assert.equal(sketch.selectedMelodyVariant,"A","new generation must select variant A by default");
     assert.ok(melody.length>0,"variant "+variantIndex+" must produce melody notes");
@@ -1876,7 +1876,7 @@ test("TL-97 real lyric-to-melody workflow creates linked notes and section harmo
   generate();
   const sketch=window.__lyricMusicSketch;
   assert.ok(sketch&&sketch.melody.length>0,"entering lyrics must create a melody candidate");
-  assert.deepEqual(sketch.melodyVariants.map(variant=>variant.id),["A","B","C","D"],"the real lyric workflow must retain all four melody variants");
+  assert.deepEqual(Array.from(sketch.melodyVariants,variant=>variant.id),["A","B","C","D"],"the real lyric workflow must retain all four melody variants");
   assert.equal(sketch.chordSections.length,7,"the current 32-bar engine must retain its seven formal harmony sections");
   assert.equal(sketch.bars,32,"lyric generation must target a complete 32-bar song");
   assert.ok(sketch.chords.length>=32,"four lyric sections must repeat harmony across the full song");
