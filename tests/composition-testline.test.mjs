@@ -1717,7 +1717,7 @@ test("TL-103 varied English lyrics generate syllable-linked melodies with singab
     assert.deepEqual(new Set(melody.map(note=>note.section)),new Set(sections.map(section=>section.label)));
     assert.ok(melody.every(note=>note.lyricId&&note.word&&note.lyric&&Number.isInteger(note.syllableIndex)),"every note must retain its source syllable");
     assert.ok(melody.every(note=>note.durationBeats>0&&note.durationBeats<=2),"note durations must remain singable, not multi-bar");
-    const midi=melody.map(note=>pitchToMidi(note.pitch));
+    const midi=melody.map(note=>pitchToMidi(note.note));
     assert.ok(Math.min(...midi)>=55&&Math.max(...midi)<=84,"melody register must stay within G3-C6 for this vocal-range baseline");
     assert.ok(Math.max(...midi)-Math.min(...midi)<=24,"melody span must not exceed two octaves");
     assert.ok(melody.some(note=>note.stressed),"lexical stress must affect generated notes");
@@ -1890,6 +1890,7 @@ test("TL-97 real lyric-to-melody workflow creates linked notes and section harmo
   assert.ok(sketch.melody.every(note=>Number.isFinite(note.durationBeats)&&note.durationBeats>0&&note.durationBeats<=2),"short lyric phrases must not be stretched into multi-bar syllables");
   assert.ok(lyricMelody.every(note=>Number.isInteger(note.phraseIndex)&&Number.isInteger(note.syllableIndex)),"each lyric note must retain its phrase and syllable position");
   assert.equal(sketch.method,"structured-32-bar-lyric-composition-v1");
+  assert.equal(sketch.variantMethod,"four-melody-options-v1","four-candidate generation must retain its explicit wrapper identifier");
   assert.equal(sketch.melodyQuality.phraseStructure,true);
   assert.equal(sketch.melodyQuality.phraseCadences,true);
   assert.ok(sketch.melody.some(note=>note.phraseEnd),"line endings must be represented for phrase breathing");
