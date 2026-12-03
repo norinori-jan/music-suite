@@ -36,3 +36,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run browser smoke test
         run: node tests/browser-smoke.mjs
+      - name: Run twelve-line Composition Canvas browser test
+        run: node tests/lyric-canvas-browser.mjs
