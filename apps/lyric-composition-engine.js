@@ -314,7 +314,7 @@
       return { id:profile.id, label:profile.label, mood:profile.mood, character:profile.character, melody:composition.melody, quality:composition.quality };
     });
     const reference = generate({ ...input, mood:input.mood || "bittersweet" });
-    return { bars:reference.bars, timeSig:reference.timeSig, key:reference.key, mode:reference.mode, progression:input.progression || "pop", structure:reference.structure, chordSections:reference.chordSections, chords:reference.chords, variants, method:"four-melody-options-v1" };
+    return { bars:reference.bars, timeSig:reference.timeSig, key:reference.key, mode:reference.mode, progression:input.progression || "pop", structure:reference.structure, chordSections:reference.chordSections, chords:reference.chords, variants, method:reference.method, variantMethod:"four-melody-options-v1" };
   }
   function splitLines(value) {
     return String(value || "").split(/\r?\n+/).map(line => line.trim()).filter(Boolean);
