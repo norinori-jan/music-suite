@@ -43,10 +43,15 @@ try {
   const generated=await page.evaluate(()=>{
     const sketch=window.__lyricMusicSketch;
     const lyricNotes=sketch.melody.filter(n=>n.lyricId);
+    const variantIds=(sketch.melodyVariants||[]).map(variant=>variant.id);
+    const variantNoteCounts=(sketch.melodyVariants||[]).map(variant=>variant.melody.length);
     const phrases=[...new Set(lyricNotes.map(n=>n.phraseIndex))].sort((a,b)=>a-b);
     return {
       bars:sketch.bars,
       melodyCount:sketch.melody.length,
+      variantIds,
+      variantNoteCounts,
+      selectedVariant:sketch.selectedMelodyVariant,
       lyricNoteCount:lyricNotes.length,
       phraseIndexes:phrases,
       phraseStats:phrases.map(index=>{
@@ -71,6 +76,19 @@ try {
   });
   console.log("LYRIC_GENERATION_DEBUG "+JSON.stringify(generated));
   assert.equal(generated.bars,32,"generated song must retain 32-bar structure");
+  assert.deepEqual(generated.variantIds,["A","B","C","D"],"all four complete melody variants must be retained in the sketch");
+  assert.ok(generated.variantNoteCounts.every(count=>count>0),"every variant must retain its complete note sequence");
+  assert.equal(generated.selectedVariant,"A","new compositions must initially select variant A");
+  await page.evaluate(()=>selectMelodyVariant("B"));
+  const selectedB=await page.evaluate(()=>({
+    selected:window.__lyricMusicSketch.selectedMelodyVariant,
+    activeIds:window.__lyricMusicSketch.melody.map(note=>note.id),
+    variantIds:window.__lyricMusicSketch.melodyVariants.find(variant=>variant.id==="B").melody.map(note=>note.id),
+    cardIds:[...document.querySelectorAll("#canvas .card")].map(card=>card.dataset.noteId)
+  }));
+  assert.equal(selectedB.selected,"B","selecting B must update the active variant");
+  assert.deepEqual(selectedB.activeIds,selectedB.variantIds,"active melody must match the selected variant");
+  assert.deepEqual(selectedB.cardIds,selectedB.variantIds,"editable cards must match the selected variant");
   assert.equal(generated.phraseIndexes.length,12,"all twelve lyric lines must become distinct phrases");
   assert.deepEqual(generated.phraseIndexes,Array.from({length:12},(_,i)=>i),"phrase indexes must be continuous and ordered");
   assert.deepEqual(generated.phraseStats.map(p=>p.phrase),Array.from({length:12},(_,i)=>i),"timeline order must match the original lyric line order");
@@ -92,6 +110,9 @@ try {
   assert.ok(saved,"save button must persist the lyric composition");
   assert.equal(saved.lyrics,lyricText,"all twelve lyric lines must be saved in order");
   assert.equal(saved.generatedMusic.melody.length,generated.melodyCount,"generated melody must be saved");
+  assert.deepEqual(saved.generatedMusic.melodyVariants.map(variant=>variant.id),["A","B","C","D"],"save must preserve all four melody variants");
+  assert.equal(saved.selectedMelodyVariant,"B","save must preserve the selected variant ID");
+  assert.deepEqual(saved.generatedMusic.melody.map(note=>note.id),selectedB.variantIds,"saved active melody must match selected variant B");
   assert.ok(saved.generatedMusic.melody.filter(n=>n.lyricId).every(n=>Number.isFinite(n.velocity)&&Number.isInteger(n.vel)&&n.articulation&&n.dynamicMark&&n.expression),"save must retain melody expression metadata");
   const savedLyricNotes=saved.generatedMusic.melody.filter(n=>n.lyricId);
   assert.equal(savedLyricNotes.length,generated.lyricNoteCount,"all lyric notes must be saved");
@@ -105,6 +126,9 @@ try {
     return {
       sections:project?.sections||[],
       melodyCount:window.__lyricMusicSketch?.melody?.length||0,
+      variantIds:(window.__lyricMusicSketch?.melodyVariants||[]).map(variant=>variant.id),
+      selectedVariant:window.__lyricMusicSketch?.selectedMelodyVariant||null,
+      activeIds:(window.__lyricMusicSketch?.melody||[]).map(note=>note.id),
       phraseIndexes:[...new Set((window.__lyricMusicSketch?.melody||[]).filter(n=>n.lyricId).map(n=>n.phraseIndex))].sort((a,b)=>a-b),
       cardCount:document.querySelectorAll("#canvas .card").length,
       cardPhraseIndexes:[...new Set([...document.querySelectorAll("#canvas .card")].map(card=>card.dataset.phraseIndex).filter(Boolean).map(Number))].sort((a,b)=>a-b),
@@ -114,6 +138,9 @@ try {
   });
   assert.equal(restored.sections.length,0,"single-lyric mode should remain a single lyric block");
   assert.equal(restored.melodyCount,generated.melodyCount,"reload must restore the generated melody");
+  assert.deepEqual(restored.variantIds,["A","B","C","D"],"reload must restore all four variants");
+  assert.equal(restored.selectedVariant,"B","reload must restore the selected variant B");
+  assert.deepEqual(restored.activeIds,selectedB.variantIds,"reload must restore B as the active melody");
   assert.deepEqual(restored.phraseIndexes,generated.phraseIndexes,"reload must retain phrase identity");
   assert.deepEqual(restored.cardPhraseIndexes,generated.phraseIndexes,"reload must retain phrase identity on editable cards");
   assert.equal(restored.cardPhraseIds.length,12,"reload must retain twelve phrase IDs on editable cards");
