@@ -1131,7 +1131,9 @@ function generateLyricMusicSketch(){
     key,mode:composition.mode,mood,progression,bars,timeSig:4,sourceLyrics:text,
     structure:composition.structure,chordSections,chords:allSectionChords,
     melody:notes.map(note=>({...note,durationBeats:note.length})),
-    method:composition.method,melodyQuality:composition.quality,
+    melodyVariants:composition.variants.map(variant=>({...variant,melody:variant.melody.map(note=>({...note,durationBeats:note.length}))})),
+    selectedMelodyVariant:selectedVariant.id,
+    method:composition.method,melodyQuality:selectedVariant.quality||composition.quality,
     warning:'32小節の区間構成・和声展開・モチーフ変奏を使った作曲案です。英語の音節と強勢は推定を含むため、歌唱試聴で最終調整してください。'
   };
   const structureText=composition.structure.map(section=>section.label+' '+section.startBar+'–'+section.endBar).join(' / ');
@@ -1192,7 +1194,7 @@ async function playMelodyVariant(id){
 }
 function saveLyricCanvasProject(){
   const incoming=window.__incomingLyricProject||{},cards=[...document.querySelectorAll('#canvas .card')];
-  const project={version:3,projectId:incoming.projectId||window.__musicProjectId||('song-'+Date.now()),source:'composition-canvas-lyrics',kind:incoming.kind||'single',name:incoming.title||'English lyric composition',title:incoming.title||'English lyric composition',story:incoming.story||'',emotion:incoming.emotion||'neutral',bpm:Number(incoming.bpm)||120,original:incoming.original||'',sourceDialogue:incoming.sourceDialogue||null,sections:lyricSectionsRead(),lyrics:lyricTextRead(),analysis:incoming.analysis||null,translation:incoming.translation||null,generatedMusic:window.__lyricMusicSketch||incoming.generatedMusic||null,generatedMusicStale:Boolean(window.__lyricMusicSketch?.sourceLyrics!==undefined&&window.__lyricMusicSketch.sourceLyrics!==lyricTextRead()),rhythm:window.__lastDrumProject||null,melody:Array.isArray(window.__lyricMusicSketch?.melody)?{notes:window.__lyricMusicSketch.melody}:window.__lastDrumProject?.melody||null,bars:window.__lyricMusicSketch?.bars||window.__lastDrumProject?.bars||32,timeSig:4,notes:cards.map((card,index)=>({id:card.dataset.noteId||makeMelodyNoteId(index),lyricId:card.dataset.lyricId||null,startBeat:card.dataset.startBeat!==undefined?Number(card.dataset.startBeat):null,note:card.dataset.note||card.firstChild?.textContent||'',lyric:card.dataset.lyric||'',word:card.dataset.word||'',phraseIndex:card.dataset.phraseIndex!==undefined&&card.dataset.phraseIndex!==''?Number(card.dataset.phraseIndex):null,phraseId:card.dataset.phraseId||null,role:card.dataset.lyricRole||'',section:card.dataset.lyricSection||'',length:Number(card.dataset.length)||4,x:parseInt(card.style.left)||0,y:parseInt(card.style.top)||0,color:card.style.backgroundColor||'#ffffff',index})),updatedAt:new Date().toISOString()};
+  const project={version:3,projectId:incoming.projectId||window.__musicProjectId||('song-'+Date.now()),source:'composition-canvas-lyrics',kind:incoming.kind||'single',name:incoming.title||'English lyric composition',title:incoming.title||'English lyric composition',story:incoming.story||'',emotion:incoming.emotion||'neutral',bpm:Number(incoming.bpm)||120,original:incoming.original||'',sourceDialogue:incoming.sourceDialogue||null,sections:lyricSectionsRead(),lyrics:lyricTextRead(),analysis:incoming.analysis||null,translation:incoming.translation||null,generatedMusic:window.__lyricMusicSketch||incoming.generatedMusic||null,selectedMelodyVariant:window.__lyricMusicSketch?.selectedMelodyVariant||incoming.generatedMusic?.selectedMelodyVariant||'A',generatedMusicStale:Boolean(window.__lyricMusicSketch?.sourceLyrics!==undefined&&window.__lyricMusicSketch.sourceLyrics!==lyricTextRead()),rhythm:window.__lastDrumProject||null,melody:Array.isArray(window.__lyricMusicSketch?.melody)?{notes:window.__lyricMusicSketch.melody}:window.__lastDrumProject?.melody||null,bars:window.__lyricMusicSketch?.bars||window.__lastDrumProject?.bars||32,timeSig:4,notes:cards.map((card,index)=>({id:card.dataset.noteId||makeMelodyNoteId(index),lyricId:card.dataset.lyricId||null,startBeat:card.dataset.startBeat!==undefined?Number(card.dataset.startBeat):null,note:card.dataset.note||card.firstChild?.textContent||'',lyric:card.dataset.lyric||'',word:card.dataset.word||'',phraseIndex:card.dataset.phraseIndex!==undefined&&card.dataset.phraseIndex!==''?Number(card.dataset.phraseIndex):null,phraseId:card.dataset.phraseId||null,role:card.dataset.lyricRole||'',section:card.dataset.lyricSection||'',length:Number(card.dataset.length)||4,x:parseInt(card.style.left)||0,y:parseInt(card.style.top)||0,color:card.style.backgroundColor||'#ffffff',index})),updatedAt:new Date().toISOString()};
   try{localStorage.setItem('compositionLyricProject',JSON.stringify(project));if(typeof msRegister==='function')msRegister(project);window.__savedLyricCanvasProject=project;showToast('A・B・サビ・ブリッジと音符カードの割当を保存しました')}
   catch(e){showToast('保存できませんでした: '+e.message)}
 }
@@ -1200,8 +1202,21 @@ function restoreLyricCanvasProject(project){
   if(!project||project.source!=='composition-canvas-lyrics')return false;
   window.__incomingLyricProject=project;window.__musicProjectId=project.projectId||window.__musicProjectId||('song-'+Date.now());
   window.__lyricMusicSketch=project.generatedMusic||null;
-  restoreChordProgressionInput(window.__lyricMusicSketch);
-  if(Array.isArray(window.__lyricMusicSketch?.melodyVariants))renderMelodyVariants(window.__lyricMusicSketch.melodyVariants,window.__lyricMusicSketch.selectedMelodyVariant||'A');
+  const restoredSketch=window.__lyricMusicSketch;
+  if(Array.isArray(restoredSketch?.melodyVariants)&&restoredSketch.melodyVariants.length){
+    const requestedId=project.selectedMelodyVariant||restoredSketch.selectedMelodyVariant||'A';
+    const activeVariant=restoredSketch.melodyVariants.find(variant=>variant.id===requestedId)
+      ||restoredSketch.melodyVariants.find(variant=>variant.id==='A')
+      ||restoredSketch.melodyVariants[0];
+    restoredSketch.selectedMelodyVariant=activeVariant.id;
+    restoredSketch.melody=activeVariant.melody.map(note=>({...note,durationBeats:Number(note.durationBeats)||Number(note.length)}));
+    restoredSketch.melodyQuality=activeVariant.quality||restoredSketch.melodyQuality;
+    renderMelodyVariants(restoredSketch.melodyVariants,activeVariant.id);
+  }else if(Array.isArray(restoredSketch?.melody)&&restoredSketch.melody.length){
+    // 旧形式の保存データは、従来の単一メロディとしてそのまま復元する
+    restoredSketch.selectedMelodyVariant=restoredSketch.selectedMelodyVariant||project.selectedMelodyVariant||'A';
+  }
+  restoreChordProgressionInput(restoredSketch);
   document.getElementById('lyric-panel').classList.add('show');
   document.getElementById('lyric-meta').textContent=(project.title||project.name||'English lyric')+' · '+(project.bpm||120)+' BPM · '+(project.emotion||'neutral')+(project.generatedMusicStale?' · 歌詞変更あり：再生成が必要':'');
   if(Array.isArray(project.sections)&&project.sections.length){lyricSectionsWrite(project.sections);document.getElementById('canvas-lyrics').value=''}
