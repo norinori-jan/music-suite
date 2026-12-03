@@ -1133,7 +1133,7 @@ function generateLyricMusicSketch(){
     melody:notes.map(note=>({...note,durationBeats:note.length})),
     melodyVariants:composition.variants.map(variant=>({...variant,melody:variant.melody.map(note=>({...note,durationBeats:note.length}))})),
     selectedMelodyVariant:selectedVariant.id,
-    method:composition.method,melodyQuality:selectedVariant.quality||composition.quality,
+    method:composition.method,variantMethod:composition.variantMethod,melodyQuality:selectedVariant.quality||composition.quality,
     warning:'32小節の区間構成・和声展開・モチーフ変奏を使った作曲案です。英語の音節と強勢は推定を含むため、歌唱試聴で最終調整してください。'
   };
   const structureText=composition.structure.map(section=>section.label+' '+section.startBar+'–'+section.endBar).join(' / ');
