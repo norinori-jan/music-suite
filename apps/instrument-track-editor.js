@@ -268,7 +268,7 @@ function addUi(){
   return data;
  };
  restoreStepGrid();renderTrackEditor();
-  switchView('tracks');
+  window.switchView('tracks');
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addUi,{once:true});else addUi();
 window.MusicSuiteTrackEditor={
