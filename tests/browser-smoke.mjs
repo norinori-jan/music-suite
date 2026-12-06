@@ -143,8 +143,7 @@ try {
   const volumeCheck = await page.evaluate(() => ({ guitar: document.getElementById("guitar-volume").value, mixStatus: document.getElementById("arrangement-mix-status")?.textContent || "" }));
   assert.equal(volumeCheck.guitar, "55", "guitar volume fader must accept live input");
 
-  await page.locator("#tab-tracks").click();
-  await page.waitForFunction(() => window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length === 6);
+  await page.waitForFunction(() => window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length === 6 && document.getElementById('view-tracks')?.classList.contains('hidden') === false);
   const sixTrackUi = await page.evaluate(() => ({
     cards: [...document.querySelectorAll("#view-tracks [data-track-card]")].map(card => ({
       id: card.dataset.trackCard,
