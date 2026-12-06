@@ -1561,7 +1561,7 @@ async function runTrackAudioDiagnostic(){
     tests.forEach((item,index)=>{const when=firstAt+index*spacing;try{item[1](when);}catch(error){failedTracks.push(item[0]);console.error('[music-suite] track diagnostic '+item[0],error);}});
     const durationMs=(tests.length-1)*spacing*1000+1150;
     window.__lastTrackAudioDiagnostic={melodySource:melodyVoice.source,failedTracks};
-    setAudioDiagnosticStatus('個別試聴中: メロディ → ピアノ → ギター → ベース → ドラム / メロディ音源: '+melodyVoice.label+(failedTracks.length?' / 送出失敗: '+failedTracks.join('・'):''));
+    setAudioDiagnosticStatus('個別試聴中: メロディ → ピアノ → ギター → ストリングス → ベース → ドラム / メロディ音源: '+melodyVoice.label+(failedTracks.length?' / 送出失敗: '+failedTracks.join('・'):''));
     setTimeout(()=>{audioDiagnosticBusy=false;setAudioDiagnosticStatus('個別試聴終了。メロディ音源: '+melodyVoice.label+(failedTracks.length?' / 送出失敗: '+failedTracks.join('・'):' / 6パートの音を確認してください'));},durationMs);
     return tests.map(item=>item[0]);
   }catch(error){audioDiagnosticBusy=false;setAudioDiagnosticStatus('トラック診断エラー: '+error.message,true);console.error('[music-suite] track diagnostic failed',error);return null;}
