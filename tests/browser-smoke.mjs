@@ -264,6 +264,18 @@ try {
   });
   assert.equal(persistenceRoundTrip.active, persistenceRoundTrip.expectedActive, "active A/B/C selection must survive project reload");
   assert.deepEqual(persistenceRoundTrip.after, persistenceRoundTrip.before, "JSON save/reload must preserve every track in all A/B/C snapshots");
+  const legacyRepair = await page.evaluate(() => {
+    const legacy = JSON.parse(JSON.stringify(buildExportData()));
+    delete legacy.arrangements.B.tracks.guitar;
+    legacy.arrangements.B.tracks.strings = { notes: [] };
+    restoreSongArrangement(legacy.arrangement, legacy);
+    return {
+      missingGuitarRebuilt: APP.arrangements.B.tracks.guitar.notes.length > 0,
+      explicitEmptyStringsPreserved: APP.arrangements.B.tracks.strings.notes.length === 0
+    };
+  });
+  assert.equal(legacyRepair.missingGuitarRebuilt, true, "missing legacy track data must be reconstructed from project harmony");
+  assert.equal(legacyRepair.explicitEmptyStringsPreserved, true, "an intentional empty track must not be auto-filled");
   const allSnapshotExport = await page.evaluate(() => {
     const data = buildExportData();
     return {
