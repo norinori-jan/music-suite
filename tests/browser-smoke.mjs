@@ -157,6 +157,29 @@ try {
   }));
   assert.deepEqual(sixTrackUi.cards.map(card => card.id), ["melody", "piano", "guitar", "bass", "strings", "drums"]);
   assert.ok(sixTrackUi.cards.every(card => card.visible), "all six editor cards must be simultaneously visible");
+  const perPartControls = await page.evaluate(() => Object.fromEntries(
+    ["melody","piano","guitar","bass","strings","drums"].map(id => {
+      const card = document.querySelector('[data-track-card="'+id+'"]');
+      return [id, {
+        audition: !!card?.querySelector('[data-action="audition"]'),
+        enabled: !!card?.querySelector('[data-track-enabled]'),
+        volume: !!card?.querySelector('[data-track-volume]'),
+        add: id === "drums" || !!card?.querySelector('[data-action="add"]'),
+        update: id === "drums" || !!card?.querySelector('[data-action="update"]'),
+        delete: id === "drums" || !!card?.querySelector('[data-action="delete"]')
+      }];
+    })
+  ));
+  assert.ok(Object.values(perPartControls).every(c => Object.values(c).every(Boolean)),
+    "every part must expose its own audition, ON/OFF, volume and editing actions");
+  const drumPanelPlacement = await page.evaluate(() => ({
+    arranger: document.getElementById("drum-idea-panel")?.parentElement?.id,
+    candidates: document.getElementById("drum-candidate-panel")?.parentElement?.id,
+    variation: document.getElementById("variationbar")?.parentElement?.id,
+    arrangement: document.getElementById("arrangementbar")?.parentElement?.id
+  }));
+  assert.deepEqual(Object.values(drumPanelPlacement), ["view-step","view-step","view-step","view-step"],
+    "drum-specific arrangement panels must stay inside DRUM STEP, not dominate the main six-track view");
   assert.ok(sixTrackUi.cards.every(card => card.enabled === true), "all six tracks must start enabled");
   assert.equal(sixTrackUi.drumGridMounted, true, "existing STEP grid must be mounted inside the drums card");
   assert.ok(sixTrackUi.drumGridRows > 0, "drum STEP rows must remain editable");
