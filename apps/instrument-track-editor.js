@@ -21,14 +21,7 @@ function ensureSnapshot(){
  const id=variant();
  if(!APP.arrangements||typeof APP.arrangements!=='object')APP.arrangements={};
  if(!APP.arrangements[id]&&typeof captureArrangementTrackSnapshot==='function')captureArrangementTrackSnapshot(id,APP.sections,true);
- const snapshot=APP.arrangements[id]||null;
- if(snapshot){
-  if(!snapshot.tracks||typeof snapshot.tracks!=='object')snapshot.tracks={};
-  TRACK_IDS.filter(k=>k!=='drums').forEach(k=>{
-   if(!snapshot.tracks[k]||!Array.isArray(snapshot.tracks[k].notes))snapshot.tracks[k]={...(snapshot.tracks[k]||{}),notes:[]};
-  });
- }
- return snapshot;
+ return APP.arrangements[id]||null;
 }
 function notesFor(track){
  if(track==='drums')return typeof arrangementDrumNotesFromSections==='function'?arrangementDrumNotesFromSections(APP.sections,window.__compositionBaseProject||{}):[];
