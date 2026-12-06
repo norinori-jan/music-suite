@@ -189,13 +189,19 @@ try {
   assert.ok(Object.values(perPartControls).every(c => Object.values(c).every(Boolean)),
     "every part must expose its own audition, ON/OFF, volume and editing actions");
   const drumPanelPlacement = await page.evaluate(() => ({
-    arranger: document.getElementById("drum-idea-panel")?.parentElement?.id,
-    candidates: document.getElementById("drum-candidate-panel")?.parentElement?.id,
-    variation: document.getElementById("variationbar")?.parentElement?.id,
-    arrangement: document.getElementById("arrangementbar")?.parentElement?.id
+    arranger: document.getElementById("drum-idea-panel")?.closest("#drum-advanced-tools")?.id,
+    candidates: document.getElementById("drum-candidate-panel")?.closest("#drum-advanced-tools")?.id,
+    variation: document.getElementById("variationbar")?.closest("#drum-advanced-tools")?.id,
+    arrangement: document.getElementById("arrangementbar")?.closest("#drum-advanced-tools")?.id,
+    allOutsideTrackEditor: ["drum-idea-panel","drum-candidate-panel","variationbar","arrangementbar"].every(id => !document.getElementById("view-tracks")?.contains(document.getElementById(id)))
   }));
-  assert.deepEqual(Object.values(drumPanelPlacement), ["drum-advanced-content","drum-advanced-content","drum-advanced-content","drum-advanced-content"],
-    "drum-specific arrangement panels must stay inside DRUM STEP, not dominate the main six-track view");
+  assert.deepEqual(
+    [drumPanelPlacement.arranger,drumPanelPlacement.candidates,drumPanelPlacement.variation,drumPanelPlacement.arrangement],
+    ["drum-advanced-tools","drum-advanced-tools","drum-advanced-tools","drum-advanced-tools"],
+    "all drum-only panels must be descendants of the DRUM STEP advanced section"
+  );
+  assert.equal(drumPanelPlacement.allOutsideTrackEditor,true,
+    "drum-only panels must not be rendered inside the six-track primary workspace");
   assert.ok(sixTrackUi.cards.every(card => card.enabled === true), "all six tracks must start enabled");
   assert.equal(sixTrackUi.drumGridMounted, true, "existing STEP grid must be mounted inside the drums card");
   assert.ok(sixTrackUi.drumGridRows > 0, "drum STEP rows must remain editable");
