@@ -149,13 +149,18 @@ test("TL-19 JSON export stores a normalized baseline and import compares restore
     melody:{notes:[{id:"m1",pitch:60,startBeat:0,durationBeats:1,lyricId:"l1"}]},
     drums:{notes:[{pitch:36,startBeat:0,durationBeats:0.2,vel:80}]},
     arrangement:{sections:[{id:"verse",startBar:1,endBar:8,effects:{}}]},
-    chords:[{bar:1,chord:"C"}],bass:{notes:[]},rhythmVariations:[]
+    chords:[{bar:1,chord:"C"}],bass:{notes:[]},
+    strings:{notes:[{pitch:48,startBeat:0,durationBeats:2,vel:75}]},
+    rhythmVariations:[]
   };
   const baseline = helpers.createJSONRoundTripSnapshot(project);
   assert.equal(helpers.compareJSONRoundTripSnapshot(baseline,structuredClone(project)).ok,true);
   const changedDrum = structuredClone(project);
   changedDrum.drums.notes[0].vel = 70;
   assert.ok(helpers.compareJSONRoundTripSnapshot(baseline,changedDrum).errors.includes("drums がJSON保存前と一致しません"));
+  const changedStrings = structuredClone(project);
+  changedStrings.strings.notes[0].pitch = 50;
+  assert.ok(helpers.compareJSONRoundTripSnapshot(baseline,changedStrings).errors.includes("strings がJSON保存前と一致しません"));
   const changedChord = structuredClone(project);
   changedChord.chords[0].chord = "Am";
   assert.ok(helpers.compareJSONRoundTripSnapshot(baseline,changedChord).errors.includes("chords がJSON保存前と一致しません"));
@@ -1076,7 +1081,7 @@ test("TL-70 piano and guitar accompaniment creates genuinely different A B C cho
   for(const id of ["piano-enabled","piano-volume","guitar-enabled","guitar-volume"])assert.match(html,new RegExp('id="'+id+'"'),id+" control must exist");
   assert.match(html,/function getPianoSynth\(\)[\s\S]*?new Tone\.PolySynth/,"piano must have its own polyphonic voice");
   assert.match(html,/function getGuitarSynth\(\)[\s\S]*?new Tone\.PolySynth/,"guitar fallback must support chord voicings");
-  assert.match(html,/const gains=\{drum:drumBus,melody:melodyBus,bass:bassBus,piano:pianoBus,guitar:guitarBus\}/,"piano and guitar must have independent mix controls");
+  assert.match(html,/const gains=\{drum:drumBus,melody:melodyBus,bass:bassBus,piano:pianoBus,guitar:guitarBus,strings:stringsBus\}/,"piano and guitar must have independent mix controls");
   assert.match(html,/Object\.entries\(gains\)\.forEach\(\(\[name,bus\]\)=>\{if\(bus\)mixRamp\(bus\.gain/,"each instrument bus must keep an independently adjustable gain");
   const start=html.indexOf("function chordSymbolToPitches(symbol,octave=4)");
   const end=html.indexOf("\nfunction getPlayableBassNotes",start);
@@ -1415,7 +1420,7 @@ test("TL-86 A/B/C own independent canonical snapshots for every instrument track
   const html=await readFile(beatLabPath,"utf8");
   assert.match(html,/arrangements:null/,"application state must own the canonical arrangement collection");
   assert.match(html,/function buildArrangementTrackSnapshot\(project,variant,sections\)/);
-  for(const track of ["melody","piano","guitar","bass","drums"]){
+  for(const track of ["melody","piano","guitar","bass","drums","strings"]){
     assert.match(html,new RegExp(track+":\\{notes:"),track+" must be represented as an independent note track");
   }
   assert.match(html,/APP\.arrangements\[id\]=buildArrangementTrackSnapshot/);
@@ -1436,10 +1441,23 @@ test("TL-87 JSON roundtrip baseline includes all A/B/C track snapshots", async (
   const end=html.indexOf("function exportJSON",start);
   assert.ok(start>=0&&end>start);
   const helpers=new Function(html.slice(start,end)+"\nreturn {createJSONRoundTripSnapshot,compareJSONRoundTripSnapshot};")();
-  const tracks={melody:{notes:[{pitch:60,startBeat:0,durationBeats:1,vel:90}]},piano:{notes:[]},guitar:{notes:[]},bass:{notes:[]},drums:{notes:[]}};
-  const project={bpm:100,timeSig:4,bars:4,div:16,lyrics:"",sections:[],melody:tracks.melody,drums:tracks.drums,piano:tracks.piano,guitar:tracks.guitar,bass:tracks.bass,arrangements:{A:{id:"A",tracks},B:{id:"B",tracks:structuredClone(tracks)},C:{id:"C",tracks:structuredClone(tracks)}},activeArrangement:"B"};
+  const tracks={
+    melody:{notes:[{pitch:60,startBeat:0,durationBeats:1,vel:90}]},
+    piano:{notes:[]},guitar:{notes:[]},bass:{notes:[]},drums:{notes:[]},
+    strings:{notes:[{pitch:48,startBeat:0,durationBeats:2,vel:75}]}
+  };
+  const project={bpm:100,timeSig:4,bars:4,div:16,lyrics:"",sections:[],melody:tracks.melody,drums:tracks.drums,piano:tracks.piano,guitar:tracks.guitar,bass:tracks.bass,strings:tracks.strings,arrangements:{A:{id:"A",tracks},B:{id:"B",tracks:structuredClone(tracks)},C:{id:"C",tracks:structuredClone(tracks)}},activeArrangement:"B"};
+  project.arrangements.B.tracks.strings.notes[0].pitch=52;
+  project.arrangements.C.tracks.strings.notes[0].pitch=56;
+  project.strings=project.arrangements.B.tracks.strings;
   const baseline=helpers.createJSONRoundTripSnapshot(project);
   assert.equal(helpers.compareJSONRoundTripSnapshot(baseline,structuredClone(project)).ok,true);
+  assert.equal(project.arrangements.A.tracks.strings.notes[0].pitch,48);
+  assert.equal(project.arrangements.B.tracks.strings.notes[0].pitch,52);
+  assert.equal(project.arrangements.C.tracks.strings.notes[0].pitch,56);
+  const editedStrings=structuredClone(project);
+  editedStrings.arrangements.C.tracks.strings.notes[0].pitch=60;
+  assert.ok(helpers.compareJSONRoundTripSnapshot(baseline,editedStrings).errors.includes("arrangements がJSON保存前と一致しません"));
   const edited=structuredClone(project);
   edited.arrangements.C.tracks.guitar.notes.push({pitch:67,startBeat:1,durationBeats:.5,vel:70});
   assert.ok(helpers.compareJSONRoundTripSnapshot(baseline,edited).errors.includes("arrangements がJSON保存前と一致しません"));
@@ -1613,7 +1631,7 @@ test("TL-96 lyric-aware accompaniment, bass pickups and pre-chorus transition ar
   assert.match(html,/function buildArrangementTrackSnapshot\(project,variant,sections\)/);
   assert.ok(arrangementEnd>arrangementStart);
   const snapshotBody=html.slice(arrangementStart,arrangementEnd);
-  assert.match(snapshotBody,/tracks:\{melody:\{notes:cloneRhythmData\(project\?\.melody\?\.notes\|\|\[\]\)\}/);
+  assert.match(snapshotBody,/tracks:\{melody:\{notes:cloneRhythmData\(melodyNotes\)\}/);
   assert.match(html,/const chords=getPlayableChordEvents\(project,APP\.bars,APP\.timeSig,id\)/);
 });
 
@@ -1785,7 +1803,7 @@ test("TL-99 Composition Canvas handoff carries the full 32-bar lyric and arrange
   assert.match(canvas,/project\.sections=lyricSectionsRead\(\)/,"handoff must include current lyric sections");
   assert.match(canvas,/project\.generatedMusic=window\.__lyricMusicSketch/,"handoff must include generated melody and harmony");
   assert.match(beat,/const targetBars=Math\.min\(32,Math\.max\(1,Number\(data\.bars\)\|\|1,requiredBars,Number\(data\.arrangement\?\.bars\)\|\|0\)\)/,"BEAT//LAB must honor the incoming 32-bar timeline");
-  assert.match(beat,/melody:\{notes:cloneRhythmData\(project\?\.melody\?\.notes\|\|\[\]\)\}/,"A/B/C arrangement snapshots must retain lyric-generated melody");
+  assert.match(beat,/melody:\{notes:cloneRhythmData\(melodyNotes\)\}/,"A/B/C arrangement snapshots must retain lyric-generated melody");
   assert.match(beat,/chords: base\.chords\|\|base\.generatedMusic\?\.chords\|\|null/,"export must retain generated chord events");
   assert.match(beat,/lyrics:project\.lyrics\|\|''/,"timeline export must retain lyrics");
   assert.match(beat,/sections:project\.sections\|\|\[\]/,"timeline export must retain lyric sections");
@@ -1911,5 +1929,78 @@ test("TL-98 melody diagnostics wait for the violin sampler and report fallback e
   assert.match(html,/window\.__lastEnsembleAudioDiagnostic=\{melodySource:melodyVoice\.source,failedTracks\}/);
   assert.match(html,/melodyBusEQ=new Tone\.EQ3\(-\.3,1\.3,\.6\)/,"melody bus must receive a modest presence lift");
   assert.match(html,/value="75" style="width:70px"/,"default melody fader must be moved forward");
-  assert.match(html,/const defaults=\{drum:72,melody:75,bass:70,piano:45,guitar:35\}/,"reset levels must match the revised headroom-conscious defaults");
+  assert.match(html,/const defaults=\{drum:72,melody:75,bass:70,piano:45,guitar:35,strings:32\}/,"reset levels must match the revised headroom-conscious defaults");
+});
+
+test("Imported A/B/C snapshots preserve intentional empty tracks and backfill missing tracks", async () => {
+  const html=await readFile(beatLabPath,"utf8");
+  const start=html.indexOf("function repairImportedArrangementTrackSnapshots(");
+  const end=html.indexOf("\nfunction syncActiveArrangementTrackSnapshot",start);
+  assert.ok(start>=0&&end>start,"import repair helper must exist");
+
+  const APP={
+    arrangements:{},
+    drumVariants:{},
+    activeDrumVariant:"A",
+    sections:[]
+  };
+
+  const names=["melody","piano","guitar","bass","strings"];
+  for(const id of ["A","B","C"]){
+    APP.arrangements[id]={
+      id,
+      tracks:{
+        melody:{notes:[]},
+        piano:{notes:[{id:`custom-${id}-piano`}]},
+        bass:{notes:[]},
+        strings:{notes:[]},
+        drums:{notes:[{id:`custom-${id}-drum`}]}
+      },
+      sections:[]
+    };
+  }
+
+  const buildArrangementTrackSnapshot=(project,id,sections)=>({
+    version:1,
+    id,
+    tracks:Object.fromEntries(
+      [...names,"drums"].map(name=>[
+        name,
+        {notes:[{id:`fresh-${id}-${name}`}]}
+      ])
+    ),
+    sections
+  });
+
+  const cloneRhythmData=value=>structuredClone(value);
+
+  const repair=new Function(
+    "APP",
+    "buildArrangementTrackSnapshot",
+    "cloneRhythmData",
+    html.slice(start,end)+"\nreturn repairImportedArrangementTrackSnapshots;"
+  )(APP,buildArrangementTrackSnapshot,cloneRhythmData);
+
+  repair({});
+
+  for(const id of ["A","B","C"]){
+    const tracks=APP.arrangements[id].tracks;
+
+    assert.deepEqual(tracks.melody.notes,[]);
+    assert.deepEqual(tracks.bass.notes,[]);
+    assert.deepEqual(tracks.strings.notes,[]);
+    assert.deepEqual(tracks.piano.notes,[{id:`custom-${id}-piano`}]);
+
+    assert.deepEqual(
+      tracks.guitar.notes,
+      [{id:`fresh-${id}-guitar`}]
+    );
+
+    assert.deepEqual(
+      tracks.drums.notes,
+      [{id:`custom-${id}-drum`}]
+    );
+
+    assert.deepEqual(APP.arrangements[id].sections,[]);
+  }
 });

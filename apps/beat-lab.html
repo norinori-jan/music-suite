@@ -308,6 +308,8 @@ body{padding-bottom:env(safe-area-inset-bottom)}
   <label style="display:flex;align-items:center;gap:5px">音量 <input id="piano-volume" type="range" min="0" max="100" value="45" style="width:70px"></label>
   <label style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="guitar-enabled" checked> 🎸 ギター</label>
   <label style="display:flex;align-items:center;gap:5px">音量 <input id="guitar-volume" type="range" min="0" max="100" value="35" style="width:70px"></label>
+  <label style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="strings-enabled" checked> 🎻 ストリングス</label>
+  <label style="display:flex;align-items:center;gap:5px">音量 <input id="strings-volume" type="range" min="0" max="100" value="32" style="width:70px"></label>
   <label style="display:flex;align-items:center;gap:5px">🥁 ドラム音量 <input id="drum-volume" type="range" min="0" max="100" value="72" style="width:70px"></label>
   <span id="mix-status" style="color:var(--mu)">メロディ・ベース・ピアノ・ギター・ドラムを同時に試聴できます</span><span id="arrangement-mix-status" style="color:var(--acc);font-weight:700">A MIX · BALANCED</span>
   <button class="btn" type="button" onclick="resetMixVolumes()">音量を基準値に戻す</button>
@@ -584,6 +586,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 
 </div><!-- /views -->
 
+<script src="strings-arrangement-engine.js"></script>
 <script>
 'use strict';
 // ════════════════════════════════════════════════════════
@@ -997,8 +1000,8 @@ function playDrumCandidateOnly(){
   if(!APP.drumVariants){if(!createDrumCandidates())return false;}
   if(!APP.drumVariants?.[APP.activeDrumVariant]||!isValidArrangementTimeline(APP.drumVariants[APP.activeDrumVariant].sections,APP.bars)){arrangementStatus('選択中のA/B/Cデータが不正です。候補を作り直してください',true);return false;}
   if(APP.playing){stopPlay();return true;}
-  drumOnlyMixSnapshot={melody:document.getElementById('melody-enabled').checked,bass:document.getElementById('bass-enabled').checked,piano:document.getElementById('piano-enabled').checked,guitar:document.getElementById('guitar-enabled').checked};
-  ['melody-enabled','bass-enabled','piano-enabled','guitar-enabled'].forEach(id=>{const control=document.getElementById(id);if(control)control.checked=false;});
+  drumOnlyMixSnapshot={melody:document.getElementById('melody-enabled').checked,bass:document.getElementById('bass-enabled').checked,piano:document.getElementById('piano-enabled').checked,guitar:document.getElementById('guitar-enabled').checked,strings:document.getElementById('strings-enabled').checked};
+  ['melody-enabled','bass-enabled','piano-enabled','guitar-enabled','strings-enabled'].forEach(id=>{const control=document.getElementById(id);if(control)control.checked=false;});
   const status=document.getElementById('mix-status');if(status)status.textContent='ドラム単独試聴中 — 停止するとミックス設定を元に戻します';
   togglePlay();
 }
@@ -1207,18 +1210,36 @@ function toggleSwing(){
 // ════════════════════════════════════════════════════════
 // PLAYBACK
 // ════════════════════════════════════════════════════════
-let synthKick=null,synthSnare=null,synthSnareBody=null,synthRim=null,synthKickClick=null,synthKickClickFilter=null,synthSnareFilter=null,synthHat=null,synthHatFilter=null,synthOpenHat=null,synthCrash=null,synthRide=null,synthPerc=null,melodySynth=null,melodySampler=null,melodySamplerReady=false,melodySamplerLoadPromise=null,bassSynth=null,bassSampler=null,bassSamplerReady=false,bassSamplerFilter=null,bassSubSynth=null,bassAttackSynth=null,pianoSynth=null,pianoSampler=null,pianoSamplerReady=false,guitarSynth=null,guitarSampler=null,guitarSamplerReady=false,electricGuitarSynth=null,electricGuitarSampler=null,electricGuitarSamplerReady=false,electricGuitarFilter=null,electricGuitarChorus=null,electricGuitarDrive=null,drumBus=null,melodyBus=null,bassBus=null,pianoBus=null,guitarBus=null,pianoToneFilter=null,guitarToneFilter=null,pianoPan=null,guitarPan=null,drumCompressor=null,masterCompressor=null,masterLimiter=null,masterMeter=null,bassBusEQ=null,bassCompressor=null,guitarCompressor=null,melodyBusEQ=null,audioMeterTimer=null,audioDiagnosticBusy=false,playbackStarting=false;
+let synthKick=null,synthSnare=null,synthSnareBody=null,synthRim=null,synthKickClick=null,synthKickClickFilter=null,synthSnareFilter=null,synthHat=null,synthHatFilter=null,synthOpenHat=null,synthCrash=null,synthRide=null,synthPerc=null,melodySynth=null,melodySampler=null,melodySamplerReady=false,melodySamplerLoadPromise=null,bassSynth=null,bassSampler=null,bassSamplerReady=false,bassSamplerFilter=null,bassSubSynth=null,bassAttackSynth=null,pianoSynth=null,pianoSampler=null,pianoSamplerReady=false,guitarSynth=null,guitarSampler=null,guitarSamplerReady=false,electricGuitarSynth=null,electricGuitarSampler=null,electricGuitarSamplerReady=false,electricGuitarFilter=null,electricGuitarChorus=null,electricGuitarDrive=null,stringsSynth=null,stringsBus=null,stringsFilter=null,stringsPan=null,drumBus=null,melodyBus=null,bassBus=null,pianoBus=null,guitarBus=null,pianoToneFilter=null,guitarToneFilter=null,pianoPan=null,guitarPan=null,drumCompressor=null,masterCompressor=null,masterLimiter=null,masterMeter=null,bassBusEQ=null,bassCompressor=null,guitarCompressor=null,melodyBusEQ=null,audioMeterTimer=null,audioDiagnosticBusy=false,playbackStarting=false;
 function getMasterBus(){if(!masterCompressor){masterLimiter=new Tone.Limiter(-1);masterMeter=new Tone.Meter({smoothing:.72,normalRange:false});masterCompressor=new Tone.Compressor({threshold:-15,ratio:1.7,attack:.012,release:.22,knee:10});masterCompressor.connect(masterLimiter);masterLimiter.connect(masterMeter);masterMeter.toDestination();}return masterCompressor;}
 function readMasterLevelDb(){if(!masterMeter)return null;try{const raw=masterMeter.getValue();const value=Array.isArray(raw)?Math.max(...raw):Number(raw);return Number.isFinite(value)?value:null;}catch(error){return null;}}
 function updateAudioLevelMeter(){const db=readMasterLevelDb(),meter=document.getElementById('audio-master-meter'),label=document.getElementById('audio-master-level');if(db===null){if(label)label.textContent='-- dBFS';return;}const shown=Math.max(-60,Math.min(0,db));if(meter)meter.value=shown;if(label){label.textContent=db<=-59.5?'無音':db.toFixed(1)+' dBFS';label.style.color=db>-1.5?'#ff7777':db>-6?'#ffd166':'var(--acc)';}}
 function startAudioMeterMonitor(){if(audioMeterTimer)return;updateAudioLevelMeter();audioMeterTimer=setInterval(updateAudioLevelMeter,80);}
 function stopAudioMeterMonitor(){if(audioMeterTimer){clearInterval(audioMeterTimer);audioMeterTimer=null;}updateAudioLevelMeter();}
-function resetMixVolumes(){const defaults={drum:72,melody:75,bass:70,piano:45,guitar:35};Object.entries(defaults).forEach(([name,value])=>{const input=document.getElementById(name+'-volume');if(input)input.value=String(value);});updateMixVolumes();setAudioDiagnosticStatus('5パートの音量を基準値に戻しました。MASTERメーターを見ながら調整してください');}
+function resetMixVolumes(){const defaults={drum:72,melody:75,bass:70,piano:45,guitar:35,strings:32};Object.entries(defaults).forEach(([name,value])=>{const input=document.getElementById(name+'-volume');if(input)input.value=String(value);});updateMixVolumes();setAudioDiagnosticStatus('5パートの音量を基準値に戻しました。MASTERメーターを見ながら調整してください');}
 function getDrumBus(){if(!drumBus){drumCompressor=new Tone.Compressor({threshold:-19,ratio:2.2,attack:.006,release:.16,knee:10}).connect(getMasterBus());drumBus=new Tone.Gain(Number(document.getElementById('drum-volume')?.value??80)/100).connect(drumCompressor);}return drumBus;}
 function getMelodyBus(){if(!melodyBus){melodyBusEQ=new Tone.EQ3(-.3,1.3,.6).connect(getMasterBus());melodyBus=new Tone.Gain(Number(document.getElementById('melody-volume')?.value??75)/100).connect(melodyBusEQ);}return melodyBus;}
 function getBassBus(){if(!bassBus){bassBus=new Tone.Gain(Number(document.getElementById('bass-volume')?.value??72)/100);bassBusEQ=new Tone.EQ3(-1,0,-1.5);bassCompressor=new Tone.Compressor({threshold:-22,ratio:2.3,attack:.012,release:.18,knee:9});bassBus.connect(bassBusEQ);bassBusEQ.connect(bassCompressor);bassCompressor.connect(getMasterBus());}return bassBus;}
 function getPianoBus(){if(!pianoBus){pianoPan=new Tone.Panner(-.16).connect(getMasterBus());pianoToneFilter=new Tone.Filter(105,'highpass').connect(pianoPan);pianoBus=new Tone.Gain(Number(document.getElementById('piano-volume')?.value??52)/100).connect(pianoToneFilter);}return pianoBus;}
 function getGuitarBus(){if(!guitarBus){guitarPan=new Tone.Panner(.2).connect(getMasterBus());guitarCompressor=new Tone.Compressor({threshold:-21,ratio:2.1,attack:.008,release:.16,knee:10}).connect(guitarPan);guitarToneFilter=new Tone.Filter(145,'highpass').connect(guitarCompressor);guitarBus=new Tone.Gain(Number(document.getElementById('guitar-volume')?.value??42)/100).connect(guitarToneFilter);}return guitarBus;}
+function getStringsBus(){
+  if(!stringsBus){
+    stringsPan=new Tone.Panner(.08).connect(getMasterBus());
+    stringsFilter=new Tone.Filter(5200,'lowpass').connect(stringsPan);
+    stringsBus=new Tone.Gain(Number(document.getElementById('strings-volume')?.value??32)/100).connect(stringsFilter);
+  }
+  return stringsBus;
+}
+function getStringsSynth(){
+  if(!stringsSynth){
+    stringsSynth=new Tone.PolySynth(Tone.Synth,{
+      oscillator:{type:'sawtooth'},
+      envelope:{attack:.24,decay:.38,sustain:.72,release:1.65}
+    }).connect(getStringsBus());
+    stringsSynth.volume.value=-17;
+  }
+  return stringsSynth;
+}
 function getPianoSynth(){if(!pianoSynth){pianoSynth=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'triangle8'},envelope:{attack:.006,decay:.34,sustain:.12,release:.78}}).connect(getPianoBus());pianoSynth.volume.value=-9;}return pianoSynth;}
 function getPianoSampler(){
   if(!pianoSampler&&Tone.Sampler){
@@ -1323,17 +1344,17 @@ function playBassNote(note,duration,when,section=null,variant='A'){
   if(velocity>=.48)attack.triggerAttackRelease(Tone.Frequency(pitch+12,'midi').toNote(),'32n',when,Math.min(.55,velocity*.42));
 }
 const ARRANGEMENT_MIX_PROFILES={
-  A:{label:'BALANCED',description:'メロディ中心・自然な一体感',gain:{drum:.9,melody:1.12,bass:.92,piano:.88,guitar:.84},bassEQ:{low:-1,mid:-.5,high:-1.5},pianoHP:105,guitarHP:150,pianoPan:-.14,guitarPan:.18,drumComp:{threshold:-19,ratio:2.2,attack:.006,release:.16},master:{threshold:-15,ratio:1.7,attack:.012,release:.22}},
-  B:{label:'SPACIOUS',description:'余白・温かさ・広がり',gain:{drum:.78,melody:1.14,bass:.9,piano:.92,guitar:.74},bassEQ:{low:.8,mid:-1.6,high:-2},pianoHP:88,guitarHP:175,pianoPan:-.24,guitarPan:.25,drumComp:{threshold:-17,ratio:1.8,attack:.012,release:.22},master:{threshold:-16,ratio:1.55,attack:.022,release:.28}},
-  C:{label:'DRIVING',description:'ドラム・ベース・ギターの推進力',gain:{drum:.98,melody:1.02,bass:1.04,piano:.76,guitar:1.02},bassEQ:{low:-.2,mid:.6,high:-.4},pianoHP:125,guitarHP:125,pianoPan:-.1,guitarPan:.22,drumComp:{threshold:-21,ratio:2.6,attack:.004,release:.13},master:{threshold:-14,ratio:1.9,attack:.009,release:.19}}
+  A:{label:'BALANCED',description:'メロディ中心・自然な一体感',gain:{drum:.9,melody:1.12,bass:.92,piano:.88,guitar:.84,strings:.78},bassEQ:{low:-1,mid:-.5,high:-1.5},pianoHP:105,guitarHP:150,pianoPan:-.14,guitarPan:.18,drumComp:{threshold:-19,ratio:2.2,attack:.006,release:.16},master:{threshold:-15,ratio:1.7,attack:.012,release:.22}},
+  B:{label:'SPACIOUS',description:'余白・温かさ・広がり',gain:{drum:.78,melody:1.14,bass:.9,piano:.92,guitar:.74,strings:1.12},bassEQ:{low:.8,mid:-1.6,high:-2},pianoHP:88,guitarHP:175,pianoPan:-.24,guitarPan:.25,drumComp:{threshold:-17,ratio:1.8,attack:.012,release:.22},master:{threshold:-16,ratio:1.55,attack:.022,release:.28}},
+  C:{label:'DRIVING',description:'ドラム・ベース・ギターの推進力',gain:{drum:.98,melody:1.02,bass:1.04,piano:.76,guitar:1.02,strings:.68},bassEQ:{low:-.2,mid:.6,high:-.4},pianoHP:125,guitarHP:125,pianoPan:-.1,guitarPan:.22,drumComp:{threshold:-21,ratio:2.6,attack:.004,release:.13},master:{threshold:-14,ratio:1.9,attack:.009,release:.19}}
 };
 function mixSliderValue(id,fallback){const el=document.getElementById(id);return Number(el?.value??fallback)/100;}
 function mixRamp(param,value,seconds=.08){if(!param)return;if(typeof param.rampTo==='function')param.rampTo(value,seconds);else if('value'in param)param.value=value;}
 function applyArrangementMix(variant=APP.activeDrumVariant||'A',options={}){
   const key=ARRANGEMENT_MIX_PROFILES[variant]?variant:'A',profile=ARRANGEMENT_MIX_PROFILES[key],seconds=options.immediate?0.015:0.09;
-  if(options.ensure){getDrumBus();getMelodyBus();getBassBus();getPianoBus();getGuitarBus();}
-  const gains={drum:drumBus,melody:melodyBus,bass:bassBus,piano:pianoBus,guitar:guitarBus};
-  Object.entries(gains).forEach(([name,bus])=>{if(bus)mixRamp(bus.gain,mixSliderValue(name+'-volume',{drum:72,melody:75,bass:70,piano:45,guitar:35}[name])*profile.gain[name],seconds);});
+  if(options.ensure){getDrumBus();getMelodyBus();getBassBus();getPianoBus();getGuitarBus();getStringsBus();}
+  const gains={drum:drumBus,melody:melodyBus,bass:bassBus,piano:pianoBus,guitar:guitarBus,strings:stringsBus};
+  Object.entries(gains).forEach(([name,bus])=>{if(bus)mixRamp(bus.gain,mixSliderValue(name+'-volume',{drum:72,melody:75,bass:70,piano:45,guitar:35,strings:32}[name])*profile.gain[name],seconds);});
   if(bassBusEQ){mixRamp(bassBusEQ.low,profile.bassEQ.low,seconds);mixRamp(bassBusEQ.mid,profile.bassEQ.mid,seconds);mixRamp(bassBusEQ.high,profile.bassEQ.high,seconds);}
   if(pianoToneFilter)mixRamp(pianoToneFilter.frequency,profile.pianoHP,seconds);
   if(guitarToneFilter)mixRamp(guitarToneFilter.frequency,profile.guitarHP,seconds);
@@ -1352,6 +1373,7 @@ document.getElementById('melody-volume').addEventListener('input',updateMixVolum
 document.getElementById('bass-volume').addEventListener('input',updateMixVolumes);
 document.getElementById('piano-volume').addEventListener('input',updateMixVolumes);
 document.getElementById('guitar-volume').addEventListener('input',updateMixVolumes);
+document.getElementById('strings-volume').addEventListener('input',updateMixVolumes);
 document.getElementById('drum-sample-format')?.addEventListener('change',unloadDrumSampleKit);
 function getKick(){ if(!synthKick){synthKick=new Tone.MembraneSynth({pitchDecay:.055,octaves:6.5,envelope:{attack:.001,decay:.28,sustain:0,release:.11}}).connect(getDrumBus());synthKick.volume.value=-4;} return synthKick; }
 function getKickClick(){if(!synthKickClick){synthKickClickFilter=new Tone.Filter(2600,'highpass').connect(getDrumBus());synthKickClick=new Tone.NoiseSynth({noise:{type:'white'},envelope:{attack:.001,decay:.018,sustain:0,release:.008}}).connect(synthKickClickFilter);synthKickClick.volume.value=-27;}return synthKickClick;}
@@ -1822,11 +1844,23 @@ function buildArrangementTrackSnapshot(project,variant,sections){
     vel:Math.round(Math.max(.05,Math.min(1,Number(event.velocity)||.6))*127),
     ...(event.instrument?{instrument:event.instrument}:{})
   })));
+  const generatedMelody=Array.isArray(project?.generatedMusic?.melody)?project.generatedMusic.melody:[];
+  const melodyNotes=Array.isArray(project?.melody?.notes)&&project.melody.notes.length
+    ?project.melody.notes:generatedMelody;
+  const stringNotes=window.MusicSuiteStringsEngine?.generate({
+    chords:chords.piano,
+    bars:APP.bars,
+    timeSig:APP.timeSig,
+    variant:id,
+    melody:melodyNotes,
+    structure:project?.generatedMusic?.structure||[]
+  })||[];
   const drumSections=Array.isArray(sections)?cloneRhythmData(sections):null;
   return {version:1,id,label:({A:'BALANCED',B:'SPACIOUS',C:'DRIVING'})[id],
-    tracks:{melody:{notes:cloneRhythmData(project?.melody?.notes||[])},
+    tracks:{melody:{notes:cloneRhythmData(melodyNotes)},
       piano:{notes:toNotes(chords.piano)},guitar:{notes:toNotes(chords.guitar)},
-      bass:{notes:bass},drums:{notes:arrangementDrumNotesFromSections(drumSections,project)}},
+      bass:{notes:bass},drums:{notes:arrangementDrumNotesFromSections(drumSections,project)},
+      strings:{notes:cloneRhythmData(stringNotes)}},
     sections:drumSections};
 }
 function captureArrangementTrackSnapshot(variant,sections=null,force=false){
@@ -1841,8 +1875,49 @@ function ensureArrangementTrackSnapshots(force=false){
   ['A','B','C'].forEach(id=>{
     const sections=APP.drumVariants?.[id]?.sections||(id===APP.activeDrumVariant?APP.sections:null);
     if(sections||!APP.arrangements?.[id])captureArrangementTrackSnapshot(id,sections,force);
+    const snapshot=APP.arrangements?.[id];
+    if(snapshot){
+      snapshot.tracks=snapshot.tracks||{};
+      if(!snapshot.tracks.strings||!Array.isArray(snapshot.tracks.strings.notes)){
+        const generated=buildArrangementTrackSnapshot(window.__compositionBaseProject||{},id,sections);
+        snapshot.tracks.strings=generated.tracks.strings||{notes:[]};
+      }
+    }
   });
   return APP.arrangements||{};
+}
+function repairImportedArrangementTrackSnapshots(project){
+  if(!APP.arrangements||typeof APP.arrangements!=='object')APP.arrangements={};
+  const trackNames=['melody','piano','guitar','bass','strings'];
+  ['A','B','C'].forEach(id=>{
+    const sections=APP.drumVariants?.[id]?.sections||
+      (id===APP.activeDrumVariant?APP.sections:null);
+    const generated=buildArrangementTrackSnapshot(project,id,sections);
+    const current=APP.arrangements[id];
+
+    if(!current||typeof current!=='object'){
+      APP.arrangements[id]=generated;
+      return;
+    }
+
+    current.tracks=current.tracks&&typeof current.tracks==='object'
+      ?current.tracks:{};
+
+    trackNames.forEach(name=>{
+      const savedNotes=current.tracks[name]?.notes;
+      const freshNotes=generated.tracks?.[name]?.notes;
+      if(!Array.isArray(savedNotes)){
+        current.tracks[name]=cloneRhythmData(generated.tracks[name]||{notes:[]});
+      }
+    });
+
+    current.version=1;
+    current.id=id;
+    if(!Array.isArray(current.sections)&&Array.isArray(generated.sections)){
+      current.sections=cloneRhythmData(generated.sections);
+    }
+  });
+  return APP.arrangements;
 }
 function syncActiveArrangementTrackSnapshot(){
   const id=APP.activeDrumVariant||'A';
@@ -1859,6 +1934,9 @@ function syncActiveArrangementTrackSnapshot(){
   current.sections=refreshed.sections;
   current.tracks=current.tracks||{};
   current.tracks.drums=refreshed.tracks.drums;
+  if(!current.tracks.strings||!Array.isArray(current.tracks.strings.notes)){
+    current.tracks.strings=refreshed.tracks.strings||{notes:[]};
+  }
   return current;
 }
 async function togglePlay(){
@@ -1894,6 +1972,7 @@ async function togglePlay(){
   const bassEnabled=document.getElementById('bass-enabled').checked;
   const pianoEnabled=document.getElementById('piano-enabled').checked;
   const guitarEnabled=document.getElementById('guitar-enabled').checked;
+  const stringsEnabled=document.getElementById('strings-enabled')?.checked!==false;
   const bassTolerance=0.0001+1/(stepsPerBeat*2);
   APP.playStep=0;
   function tick(audioAt){
@@ -1920,6 +1999,7 @@ async function togglePlay(){
     },uiDelay);
     const currentBeat=stepIndex/stepsPerBeat;
     const melody=activeTracks.melody?.notes||[];
+    const stringsNotes=activeTracks.strings?.notes||[];
     if(bassEnabled){
       bassNotes.forEach(note=>{
         if(Math.abs(note.startBeat-currentBeat)<bassTolerance){
@@ -1933,6 +2013,23 @@ async function togglePlay(){
     }
     if(guitarEnabled){
       chordEvents.guitar.forEach(event=>{if(Math.abs(event.startBeat-currentBeat)<bassTolerance){playGuitarEvent({...event,velocity:Math.max(.05,Math.min(1,event.velocity*sectionDynamics.guitar))},audioAt,bpm);}});
+    }
+    if(stringsEnabled){
+      stringsNotes.forEach(note=>{
+        if(Math.abs(Number(note.startBeat)-currentBeat)<bassTolerance){
+          const pitch=Number(note.pitch);
+          if(Number.isFinite(pitch)){
+            const duration=Math.max(.12,Number(note.durationBeats||.5)*60/bpm*.96);
+            const velocity=Math.max(.035,Math.min(.72,(Number(note.vel)||55)/127*.78));
+            getStringsSynth().triggerAttackRelease(
+              Tone.Frequency(pitch,'midi').toNote(),
+              duration,
+              audioAt,
+              velocity
+            );
+          }
+        }
+      });
     }
     if(document.getElementById('melody-enabled').checked){
       const bpm=PROJ_BPM();
@@ -1986,8 +2083,9 @@ function stopPlay(){
   if(bassAttackSynth)bassAttackSynth.triggerRelease();
   if(pianoSynth)pianoSynth.releaseAll();
   if(pianoSampler)pianoSampler.releaseAll();
+  if(stringsSynth)stringsSynth.releaseAll();
   if(electricGuitarSynth)electricGuitarSynth.releaseAll();
-  if(drumOnlyMixSnapshot){[['melody-enabled','melody'],['bass-enabled','bass'],['piano-enabled','piano'],['guitar-enabled','guitar']].forEach(([id,key])=>{const control=document.getElementById(id);if(control)control.checked=!!drumOnlyMixSnapshot[key];});drumOnlyMixSnapshot=null;const mix=document.getElementById('mix-status');if(mix)mix.textContent='メロディ・ベース・ピアノ・ギター・ドラムを同時に試聴できます';}
+  if(drumOnlyMixSnapshot){[['melody-enabled','melody'],['bass-enabled','bass'],['piano-enabled','piano'],['guitar-enabled','guitar'],['strings-enabled','strings']].forEach(([id,key])=>{const control=document.getElementById(id);if(control)control.checked=!!drumOnlyMixSnapshot[key];});drumOnlyMixSnapshot=null;const mix=document.getElementById('mix-status');if(mix)mix.textContent='メロディ・ベース・ピアノ・ギター・ドラムを同時に試聴できます';}
   const playhead=document.getElementById('arrangement-playhead');if(playhead)playhead.textContent='停止中';
 }
 function PROJ_BPM(){ return parseInt(document.getElementById('bpm-sl').value); }
@@ -2532,6 +2630,7 @@ function _buildExportData(){
   ensureArrangementTrackSnapshots(false);
   const activeTracks=syncActiveArrangementTrackSnapshot().tracks;
   const bassForExport=activeTracks.bass?.notes||[];
+  const stringsForExport=activeTracks.strings?.notes||[];
   const pianoForExport=activeTracks.piano?.notes||[];
   const guitarForExport=activeTracks.guitar?.notes||[];
   // Keep the exact imported drum timeline on a no-edit round trip.
@@ -2557,6 +2656,7 @@ function _buildExportData(){
     bars: APP.bars,
     div: APP.div,
     bass: {...(base.bass||{}),notes:cloneRhythmData(bassForExport)},
+    strings: {notes:cloneRhythmData(stringsForExport)},
     piano: {notes:cloneRhythmData(pianoForExport)},
     guitar: {notes:cloneRhythmData(guitarForExport)},
     melody: base.melody||{notes:[]},
@@ -2590,12 +2690,13 @@ function validateCompositionTimeline(data){
   const piano=Array.isArray(data?.piano?.notes)?data.piano.notes:[];
   const guitar=Array.isArray(data?.guitar?.notes)?data.guitar.notes:[];
   const bass=Array.isArray(data?.bass?.notes)?data.bass.notes:[];
+  const strings=Array.isArray(data?.strings?.notes)?data.strings.notes:[];
   function inspect(notes,label){notes.forEach((n,i)=>{const start=Number(n.startBeat),duration=Number(n.durationBeats),pitch=Number(n.pitch);if(!Number.isFinite(start)||start<0)errors.push(label+'['+i+'] 開始位置が不正');if(!Number.isFinite(duration)||duration<=0)errors.push(label+'['+i+'] 長さが不正');if(!Number.isInteger(pitch)||pitch<0||pitch>127)errors.push(label+'['+i+'] 音程がMIDI範囲外');if(Number.isFinite(start)&&Number.isFinite(duration)&&start+duration>songBeats+1e-6)warnings.push(label+'['+i+'] が曲の小節数を超えています');});}
-  inspect(melody,'melody');inspect(drums,'drums');inspect(bass,'bass');inspect(piano,'piano');inspect(guitar,'guitar');
+  inspect(melody,'melody');inspect(drums,'drums');inspect(bass,'bass');inspect(piano,'piano');inspect(guitar,'guitar');inspect(strings,'strings');
   const sections=data?.arrangement?.sections;
   if(Array.isArray(sections)&&sections.length){const sorted=[...sections].sort((a,b)=>Number(a.startBar)-Number(b.startBar));let cursor=1;sorted.forEach((x,i)=>{const start=Number(x.startBar),end=Number(x.endBar);if(!Number.isInteger(start)||!Number.isInteger(end)||start!==cursor||end<start||end>bars)errors.push('区間'+(x.id||i)+'の小節範囲が連続していません');cursor=end+1;});if(cursor!==bars+1)errors.push('区間が曲全体の小節を覆っていません');}
   if(melody.length&&drums.length){const firstMelody=Math.min(...melody.map(n=>Number(n.startBeat)).filter(Number.isFinite)),firstDrum=Math.min(...drums.map(n=>Number(n.startBeat)).filter(Number.isFinite));if(Number.isFinite(firstMelody)&&Number.isFinite(firstDrum)&&Math.abs(firstMelody-firstDrum)>songBeats)warnings.push('メロディとドラムの開始位置に大きな差があります');}
-  return {ok:errors.length===0,errors,warnings,melodyCount:melody.length,drumCount:drums.length,bassCount:bass.length,pianoCount:piano.length,guitarCount:guitar.length,bars,songBeats};
+  return {ok:errors.length===0,errors,warnings,melodyCount:melody.length,drumCount:drums.length,bassCount:bass.length,pianoCount:piano.length,guitarCount:guitar.length,stringsCount:strings.length,bars,songBeats};
 }
 function normalizeJSONRoundTripValue(value){
   if(Array.isArray(value))return value.map(normalizeJSONRoundTripValue);
@@ -2616,6 +2717,7 @@ function createJSONRoundTripSnapshot(project){
     arrangements:project.arrangements||{},
     chords:project.chords||project.generatedMusic?.chords||null,
     bass:project.bass||{notes:[]},
+    strings:project.strings||{notes:[]},
     rhythmVariations:project.rhythmVariations||[]
   });
 }
@@ -2687,6 +2789,15 @@ function importJSON(input){
       if(data.arrangements&&typeof data.arrangements==='object')APP.arrangements=cloneRhythmData(data.arrangements);else APP.arrangements=null;
       if(data.arrangement)restoreSongArrangement(data.arrangement,data);
       else{APP.sections=null;APP.activeSectionId=null;APP.drumVariants=null;APP.activeDrumVariant=data.activeArrangement||data.activeDrumVariant||null;APP.arrangementEffects={fillBeforeChorus:true,breakBars:[],finalVariation:true};}
+      if(Array.isArray(data.strings?.notes)){
+        const legacyStringsId=['A','B','C'].includes(APP.activeDrumVariant)?APP.activeDrumVariant:'A';
+        const legacyStringsSnapshot=captureArrangementTrackSnapshot(legacyStringsId,null,false);
+        legacyStringsSnapshot.tracks=legacyStringsSnapshot.tracks||{};
+        const importedStringsTrack=data.arrangements?.[legacyStringsId]?.tracks?.strings;
+        if(!Array.isArray(importedStringsTrack?.notes)){
+          legacyStringsSnapshot.tracks.strings={notes:cloneRhythmData(data.strings.notes)};
+        }
+      }
       renderArrangementEffects();
       switchView('step');
       renderStepGrid();
@@ -2809,6 +2920,9 @@ function checkIncomingImport(){
     if(data.arrangements&&typeof data.arrangements==='object')APP.arrangements=cloneRhythmData(data.arrangements);else APP.arrangements=null;
     if(data.arrangement)restoreSongArrangement(data.arrangement,data);
     else{APP.sections=null;APP.activeSectionId=null;APP.drumVariants=null;APP.activeDrumVariant=data.activeArrangement||data.activeDrumVariant||null;APP.arrangementEffects={fillBeforeChorus:true,breakBars:[],finalVariation:true};}
+    if(data.fromCompositionCanvas){
+      repairImportedArrangementTrackSnapshots(data);
+    }
     history.replaceState(null,'',window.location.pathname);
     setStatus('ok','データを受信しました: '+(data.name||''));
     renderStepGrid();

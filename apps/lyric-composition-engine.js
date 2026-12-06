@@ -182,9 +182,15 @@
           const contentWord = !syllable.functionWord && syllable.syllableIndex === 0;
           const phraseEnd = index === syllables.length - 1;
           const position = syllables.length <= 1 ? .5 : index / (syllables.length - 1);
-          const targetDegree = phraseArc(role, position, group.phraseIndex ?? groupIndex);
+          const baseTargetDegree = phraseArc(role, position, group.phraseIndex ?? groupIndex);
+          const calmChorusRelaxation = mood === "calm" && role === "chorus"
+            ? 1.35 * Math.sin(Math.PI * position)
+            : 0;
+          const targetDegree = Math.max(0, Math.min(6,
+            Math.round(baseTargetDegree - calmChorusRelaxation)
+          ));
           const isChorus = role === "chorus";
-          const hookPeak = !!(isChorus && stress && contentWord &&
+          const hookPeak = !!(mood !== "calm" && isChorus && stress && contentWord &&
             position >= .3 && position <= .82 && targetDegree >= 4);
           let degree;
           if (phraseEnd) {

@@ -347,3 +347,35 @@ test("LC-22 four melody options are deterministic and do not mutate source lyric
   assert.equal(new Set(first.variants.map(v=>v.melody.filter(n=>n.lyricId).map(n=>n.pitch).join(","))).size,4);
   assert.ok(first.variants.every(v=>v.melody.every(n=>Number.isFinite(n.durationBeats)&&n.durationBeats>0)));
 });
+test("LC-23 C and D produce distinct chorus melodies for a short seven-syllable phrase", () => {
+  const words = ["We","will","carry","all","the","light","home"];
+  const group = {
+    role:"DUET",
+    label:"Chorus",
+    text:words.join(" "),
+    phraseIndex:0,
+    syllables:syllables(words,"DUET","Chorus",0)
+  };
+
+  const result = engine.generateVariants({
+    key:"C",
+    progression:"pop",
+    phraseGroups:[group]
+  });
+
+  const getPitches = variant => variant.melody
+    .filter(note => note.lyricId)
+    .map(note => note.pitch);
+
+  const c = result.variants.find(v => v.id === "C");
+  const d = result.variants.find(v => v.id === "D");
+
+  assert.ok(c && d, "C and D variants must exist");
+  assert.equal(getPitches(c).length, words.length);
+  assert.equal(getPitches(d).length, words.length);
+  assert.notDeepEqual(
+    getPitches(c),
+    getPitches(d),
+    "C and D must not generate identical chorus melodies"
+  );
+});
