@@ -180,7 +180,7 @@ try {
       }, 180));
 
     });
-    return results;
+    return Promise.all(results);
   });
   assert.ok(busMixCheck.every(result => result.available && Math.abs(result.after - result.expected) < .08), "each volume fader must change its actual audio bus gain");
   const independentMix = await page.evaluate(() => {
