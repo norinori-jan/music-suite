@@ -170,7 +170,7 @@ function ensureDrumToggle(){
 }
 function addUi(){
  const tabs=$('tabs'),libTab=$('tab-lib'),views=$('views'),libView=$('view-lib');if(!tabs||!libTab||!views||!libView)return;
- const tab=document.createElement('button');tab.className='tab';tab.id='tab-tracks';tab.type='button';tab.textContent='🎼 6 TRACKS';tab.addEventListener('click',()=>switchView('tracks'));tabs.insertBefore(tab,libTab);
+ const tab=document.createElement('button');tab.className='tab';tab.id='tab-tracks';tab.type='button';tab.textContent='🎼 6楽器';tab.addEventListener('click',()=>switchView('tracks'));tabs.insertBefore(tab,$('tab-step')||libTab);
  const view=document.createElement('div');view.className='view hidden';view.id='view-tracks';editorView=view;
  const cards=TRACK_IDS.map(track=>{
   const t=TRACKS[track],isDrums=track==='drums';
