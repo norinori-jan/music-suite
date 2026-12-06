@@ -2815,8 +2815,8 @@ function importJSON(input){
         }
       }
       renderArrangementEffects();
-      switchView('step');
       renderStepGrid();
+      switchView('tracks');
       const restoredProject=buildExportData();
       const restoredReport=validateCompositionTimeline(restoredProject);
       const jsonComparison=data.jsonRoundTripBaseline
