@@ -196,6 +196,7 @@ function addUi(){
  views.insertBefore(view,libView);
  const style=document.createElement('style');style.textContent=
  '#view-tracks{background:var(--bg);min-height:0;height:100%;overflow:auto}'+
+ '#drum-advanced-tools,#audio-tools{margin:8px 10px;border:1px solid var(--bd2);border-radius:7px;background:var(--s1)}#drum-advanced-tools>summary,#audio-tools>summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:11px;font-weight:700;color:var(--acc)}#drum-advanced-tools>summary::-webkit-details-marker,#audio-tools>summary::-webkit-details-marker{display:none}#drum-advanced-tools[open]>summary,#audio-tools[open]>summary{border-bottom:1px solid var(--bd2)}.drum-advanced-content,#audio-tools .audio-tools-content{display:flex;flex-direction:column}#audio-tools #audio-diagnostic-panel,#audio-tools #mixbar{border:0;border-bottom:1px solid var(--bd)}'+
  '#more-tools-menu{position:relative;margin-left:auto;align-self:center;font-size:11px}#more-tools-menu>summary{cursor:pointer;list-style:none;padding:7px 12px;border:1px solid var(--bd);border-radius:6px;color:var(--mu);font-weight:700}#more-tools-menu>summary::-webkit-details-marker{display:none}#more-tools-menu[open] .more-tools-items{position:absolute;right:0;top:calc(100% + 5px);z-index:30;display:flex;flex-direction:column;min-width:150px;padding:6px;background:var(--s1);border:1px solid var(--bd2);border-radius:7px;box-shadow:0 8px 24px #0005}#more-tools-menu .tab{width:100%;text-align:left;justify-content:flex-start}'+
  '.track-edit-details{padding:0 9px 9px}.track-edit-details>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--bd);border-radius:5px;color:var(--acc);font-size:10px;font-weight:700}.track-edit-details>summary::-webkit-details-marker{display:none}.track-edit-details[open]>summary{margin-bottom:8px;background:var(--s2)}.track-edit-details .track-note-controls{padding:4px 0 0}.track-note-actions button:disabled{opacity:.35;cursor:not-allowed}'+
  '.track-editor-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;background:var(--s1);border-bottom:1px solid var(--bd2);flex-wrap:wrap;position:sticky;top:0;z-index:5}'+
@@ -212,9 +213,16 @@ function addUi(){
  '@media(max-width:850px){#track-editor-grid{grid-template-columns:1fr}}@media(max-width:520px){.track-editor-head{align-items:flex-start}.track-card-head{align-items:flex-start}.track-card-controls{gap:5px}.track-note-fields input,.track-note-fields select{width:76px}.track-note-list th,.track-note-list td{padding:5px 3px;font-size:8px}}';
  document.head.appendChild(style);
  stepView=$('view-step');
-  ['variationbar','arrangementbar','drum-idea-panel','drum-candidate-panel'].forEach(id=>{
-   const panel=$(id);if(panel&&stepView)stepView.insertBefore(panel,stepView.querySelector('.step-topbar')||stepView.firstChild);
-  });
+  const advanced=document.createElement('details');advanced.id='drum-advanced-tools';
+  advanced.innerHTML='<summary>リズム・曲展開の詳細設定</summary><div class="drum-advanced-content"></div>';
+  const advancedContent=advanced.querySelector('.drum-advanced-content');
+  ['variationbar','arrangementbar','drum-idea-panel','drum-candidate-panel'].forEach(id=>{const panel=$(id);if(panel)advancedContent.appendChild(panel);});
+  stepView.insertBefore(advanced,stepView.firstChild);
+  const audioTools=document.createElement('details');audioTools.id='audio-tools';
+  audioTools.innerHTML='<summary>音響・ミックス設定／診断</summary><div class="audio-tools-content"></div>';
+  const audioContent=audioTools.querySelector('.audio-tools-content');
+  ['audio-diagnostic-panel','mixbar'].forEach(id=>{const panel=$(id);if(panel)audioContent.appendChild(panel);});
+  stepView.insertBefore(audioTools,stepView.firstChild);
   stepTopbar=stepView?.querySelector('.step-topbar');stepGrid=$('step-grid-wrap');drumHost=$('track-editor-drum-host');
  ensureDrumToggle();
  $('track-editor-variant').addEventListener('change',e=>changeVariant(e.target.value));
