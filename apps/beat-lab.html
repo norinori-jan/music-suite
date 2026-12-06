@@ -1985,7 +1985,7 @@ async function togglePlay(){
     const drumPattern=activeSection?.pattern||APP.pattern;
     const barNumber=Math.floor(stepIndex/(APP.timeSig*stepsPerBeat))+1;
     const sectionDynamics=getSectionPerformanceDynamics(activeSection,barNumber,chordVariant);
-    if(drumsEnabled){
+    if(document.getElementById('drums-enabled')?.checked!==false){
       ROWS.forEach(row=>{
         const k=pk(row.id,sectionStep),baseVel=drumPattern[k],effectVel=drumEffectVelocity(row.id,stepIndex,activeSection,sectionStep),vel=effectVel===null?baseVel:effectVel;
         if(vel)playHit(row.pitch,Math.max(.05,Math.min(1,vel*sectionDynamics.drums)),audioAt,false);
@@ -2004,7 +2004,7 @@ async function togglePlay(){
     const currentBeat=stepIndex/stepsPerBeat;
     const melody=activeTracks.melody?.notes||[];
     const stringsNotes=activeTracks.strings?.notes||[];
-    if(bassEnabled){
+    if(document.getElementById('bass-enabled').checked){
       bassNotes.forEach(note=>{
         if(Math.abs(note.startBeat-currentBeat)<bassTolerance){
           const duration=Math.max(.055,note.durationBeats*60/bpm*.9);
@@ -2012,13 +2012,13 @@ async function togglePlay(){
         }
       });
     }
-    if(pianoEnabled){
+    if(document.getElementById('piano-enabled').checked){
       chordEvents.piano.forEach(event=>{if(Math.abs(event.startBeat-currentBeat)<bassTolerance){const seconds=Math.max(.08,event.durationBeats*60/bpm*.9);playPianoEvent({...event,velocity:Math.max(.05,Math.min(1,event.velocity*sectionDynamics.piano)),durationSeconds:seconds},audioAt);}});
     }
-    if(guitarEnabled){
+    if(document.getElementById('guitar-enabled').checked){
       chordEvents.guitar.forEach(event=>{if(Math.abs(event.startBeat-currentBeat)<bassTolerance){playGuitarEvent({...event,velocity:Math.max(.05,Math.min(1,event.velocity*sectionDynamics.guitar))},audioAt,bpm);}});
     }
-    if(stringsEnabled){
+    if(document.getElementById('strings-enabled')?.checked!==false){
       stringsNotes.forEach(note=>{
         if(Math.abs(Number(note.startBeat)-currentBeat)<bassTolerance){
           const pitch=Number(note.pitch);
