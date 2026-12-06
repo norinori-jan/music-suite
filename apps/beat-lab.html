@@ -1853,8 +1853,14 @@ function buildArrangementTrackSnapshot(project,variant,sections){
   const generatedMelody=Array.isArray(project?.generatedMusic?.melody)?project.generatedMusic.melody:[];
   const melodyNotes=Array.isArray(project?.melody?.notes)&&project.melody.notes.length
     ?project.melody.notes:generatedMelody;
+  // B piano is intentionally voiced as single-note arpeggios. Feed the
+  // Strings engine the shared harmonic chord bed so B still gets a full
+  // independent strings arrangement instead of an empty track.
+  const stringsHarmony=id==='B'
+    ?getPlayableChordEvents(project,APP.bars,APP.timeSig,'A').piano
+    :chords.piano;
   const stringNotes=window.MusicSuiteStringsEngine?.generate({
-    chords:chords.piano,
+    chords:stringsHarmony,
     bars:APP.bars,
     timeSig:APP.timeSig,
     variant:id,
