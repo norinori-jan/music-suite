@@ -82,7 +82,7 @@ try {
   assert.equal(audioDiagnosticReport.output?.rawState, "running", "Web Audio output context must be running");
   assert.equal(audioDiagnosticReport.tone?.rawState, "running", "Tone.js context must be running");
   assert.deepEqual(audioDiagnosticReport.tracks, ["メロディ", "ピアノ", "ギター", "ストリングス", "ベース", "ドラム"], "all six track diagnostics must be callable");
-  await page.waitForTimeout(5400);
+  await page.waitForTimeout(6400);
   const ensembleDiagnosticReport = await page.evaluate(async () => {
     const result = await runSimultaneousAudioDiagnostic();
     return { available: typeof runSimultaneousAudioDiagnostic === "function", meterAvailable: !!masterMeter, result };
@@ -129,7 +129,7 @@ try {
     await page.waitForFunction(expected => APP.activeDrumVariant === expected, variant, { timeout: 5000 });
     const variantTracks = await page.evaluate(() => {
       const tracks = syncActiveArrangementTrackSnapshot()?.tracks || {};
-      return Object.fromEntries(["melody", "piano", "guitar", "bass", "drums"].map(name => [name, tracks[name]?.notes?.length || 0]));
+      return Object.fromEntries(["melody", "piano", "guitar", "bass", "strings", "drums"].map(name => [name, tracks[name]?.notes?.length || 0]));
     });
     for (const [name, count] of Object.entries(variantTracks)) assert.ok(count > 0, variant + " " + name + " track is empty");
     await page.locator("#play-btn").click();
@@ -153,7 +153,7 @@ try {
       volume: card.querySelector("[data-track-volume]")?.value
     })),
     drumGridMounted: document.querySelector("#track-editor-drum-host #step-grid-wrap") !== null,
-    drumGridRows: document.querySelectorAll("#track-editor-drum-host .drum-row").length,
+    drumGridRows: document.querySelectorAll("#track-editor-drum-host .step-row").length,
     selectedVariant: document.getElementById("track-editor-variant")?.value
   }));
   assert.deepEqual(sixTrackUi.cards.map(card => card.id), ["melody", "piano", "guitar", "bass", "strings", "drums"]);
