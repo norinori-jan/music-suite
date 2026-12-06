@@ -81,7 +81,7 @@ try {
   });
   assert.equal(audioDiagnosticReport.output?.rawState, "running", "Web Audio output context must be running");
   assert.equal(audioDiagnosticReport.tone?.rawState, "running", "Tone.js context must be running");
-  assert.deepEqual(audioDiagnosticReport.tracks, ["メロディ", "ピアノ", "ギター", "ベース", "ドラム"], "all five track diagnostics must be callable");
+  assert.deepEqual(audioDiagnosticReport.tracks, ["メロディ", "ピアノ", "ギター", "ストリングス", "ベース", "ドラム"], "all five track diagnostics must be callable");
   await page.waitForTimeout(5400);
   const ensembleDiagnosticReport = await page.evaluate(async () => {
     const result = await runSimultaneousAudioDiagnostic();
@@ -89,7 +89,7 @@ try {
   });
   assert.equal(ensembleDiagnosticReport.available, true, "five-track ensemble diagnostic must be available");
   assert.equal(ensembleDiagnosticReport.meterAvailable, true, "master output meter must be initialized");
-  assert.deepEqual(ensembleDiagnosticReport.result?.tracks, ["メロディ", "ピアノ", "ギター", "ベース", "ドラム"], "ensemble diagnostic must schedule all five tracks");
+  assert.deepEqual(ensembleDiagnosticReport.result?.tracks, ["メロディ", "ピアノ", "ギター", "ストリングス", "ベース", "ドラム"], "ensemble diagnostic must schedule all five tracks");
   await page.waitForFunction(() => !getAudioPlaybackDiagnostics().meterMonitoring, null, { timeout: 10000 });
   const audioStateAfterEnsemble = await page.evaluate(() => getAudioPlaybackDiagnostics());
   assert.equal(audioStateAfterEnsemble.meterMonitoring, false, "master meter monitor must stop after ensemble audition");
