@@ -79,6 +79,7 @@ function selectTrack(track){
  const isDrums=track==='drums';if(isDrums)mountStepGrid();else restoreStepGrid();
  const controls=$('track-note-controls'),list=$('track-note-list'),help=$('track-drum-help');
  if(controls)controls.style.display=isDrums?'none':'';if(list)list.style.display=isDrums?'none':'';if(help)help.style.display=isDrums?'block':'none';
+ if(!isDrums&&selectedIndex<0){setField('track-note-pitch',TRACKS[track].pitch);setField('track-note-start',0);setField('track-note-duration',.5);setField('track-note-velocity',90);}
  const label=$('track-editor-title');if(label)label.textContent=TRACKS[track].icon+' '+TRACKS[track].label;
  const en=enabledControl(track);if($('track-editor-enabled'))$('track-editor-enabled').checked=en?en.checked:true;
  const vol=$(TRACKS[track].volume);if($('track-editor-volume'))$('track-editor-volume').value=vol?.value??70;
