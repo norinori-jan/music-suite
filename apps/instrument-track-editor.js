@@ -215,8 +215,13 @@ function addUi(){
    else if(action.dataset.action==='delete')withError(()=>deleteNote(track));
    return;
   }
+  const drumCell=e.target.closest('#track-editor-drum-host .sc');
+  if(drumCell){persistTrack('drums');selectTrack('drums');return;}
   const row=e.target.closest('tr[data-note-index]');if(row){const c=row.closest('[data-track-card]');if(c)selectNote(c.dataset.trackCard,Number(row.dataset.noteIndex));}
   const c=e.target.closest('[data-track-card]');if(c)selectTrack(c.dataset.trackCard);
+ });
+ view.addEventListener('contextmenu',e=>{
+  if(e.target.closest('#track-editor-drum-host .sc'))persistTrack('drums');
  });
  view.addEventListener('change',e=>{
   if(e.target.matches('[data-track-enabled]')){const c=e.target.closest('[data-track-card]');if(c)setTrackEnabled(c.dataset.trackCard,e.target.checked);}
