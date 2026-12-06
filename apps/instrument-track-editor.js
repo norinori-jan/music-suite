@@ -178,13 +178,13 @@ function addUi(){
   const t=TRACKS[track],isDrums=track==='drums';
   const editor=isDrums?
    '<div class="track-drum-help"><p>既存のSTEPシーケンサーをここに常時表示します。通常のSTEP画面と同じパターンデータを編集します。</p><div id="track-editor-drum-host"></div></div>':
-   '<div class="track-note-controls"><div class="track-note-fields">'+
+   '<details class="track-edit-details"><summary>音符を編集・一覧を見る</summary><div class="track-note-controls"><div class="track-note-fields">'+
    '<label>Pitch (MIDI)<input class="inp" data-field="pitch" type="number" min="'+(track==='bass'?24:0)+'" max="'+(track==='bass'?60:127)+'" value="'+t.pitch+'"></label>'+
    '<label>Start (beat)<input class="inp" data-field="start" type="number" min="0" step="0.25" value="0"></label>'+
    '<label>Duration<input class="inp" data-field="duration" type="number" min="0.0625" step="0.25" value="0.5"></label>'+
    '<label>Velocity<input class="inp" data-field="velocity" type="number" min="1" max="127" value="90"></label>'+
    (track==='guitar'?'<label>Guitar voice<select class="inp" data-field="instrument"><option value="acoustic">Acoustic</option><option value="electric">Electric</option></select></label>':'')+
-   '</div><details class="track-edit-details"><summary>音符を編集・一覧を見る</summary><div class="track-note-actions"><button class="btn pri" type="button" data-action="add">＋ 音符を追加</button><button class="btn" type="button" data-action="update" disabled>選択音符を更新</button><button class="btn danger" type="button" data-action="delete" disabled>選択音符を削除</button><span data-note-count>0 notes</span></div>'+
+   '</div><div class="track-note-actions"><button class="btn pri" type="button" data-action="add">＋ 音符を追加</button><button class="btn" type="button" data-action="update" disabled>選択音符を更新</button><button class="btn danger" type="button" data-action="delete" disabled>選択音符を削除</button><span data-note-count>0 notes</span></div>'+
    '<div class="track-note-list"><table><thead><tr><th>#</th><th>Beat</th><th>Pitch</th><th>Length</th><th>Vel</th><th>Voice</th></tr></thead><tbody data-note-rows></tbody></table></div></div></details>';
   return '<section class="track-card" data-track-card="'+track+'"><header class="track-card-head"><div class="track-card-title"><span>'+t.icon+'</span><strong>'+t.label+'</strong><small data-note-count>0 notes</small></div><div class="track-card-controls"><label><input type="checkbox" data-track-enabled checked> ON</label><label>VOL <input type="range" min="0" max="100" value="70" data-track-volume></label><button class="btn" type="button" data-action="audition">▶ 個別試聴</button></div></header>'+editor+'</section>';
  }).join('');
