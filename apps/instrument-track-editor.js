@@ -75,7 +75,7 @@ function restoreStepGrid(){
  if(drumHost)drumHost.style.display='none';
 }
 function selectTrack(track){
- if(!TRACKS[track])return;selected=track;selectedIndex=-1;
+ if(!TRACKS[track])return;if(selected!==track)selectedIndex=-1;selected=track;
  const isDrums=track==='drums';if(isDrums)mountStepGrid();else restoreStepGrid();
  const controls=$('track-note-controls'),list=$('track-note-list'),help=$('track-drum-help');
  if(controls)controls.style.display=isDrums?'none':'';if(list)list.style.display=isDrums?'none':'';if(help)help.style.display=isDrums?'block':'none';
