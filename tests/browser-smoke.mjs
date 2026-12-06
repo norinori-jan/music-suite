@@ -72,6 +72,19 @@ try {
   const toneOnBeatLab = await page.evaluate(() => typeof window.Tone !== "undefined");
   assert.equal(toneOnBeatLab, true, "Tone.js must load on BEAT//LAB");
   await page.waitForFunction(() => document.getElementById("test-route-intro")?.textContent.includes("標準テスト曲を受信"), null, { timeout: 10000 });
+  await page.waitForFunction(() => document.getElementById("view-tracks")?.classList.contains("hidden") === false);
+  const initialNavigation = await page.evaluate(() => ({
+    activeTab: document.querySelector("#tabs .tab.active")?.id,
+    cards: document.querySelectorAll("#view-tracks [data-track-card]").length,
+    diagnosticVisible: document.getElementById("audio-diagnostic-panel")?.getClientRects().length > 0,
+    mixVisible: document.getElementById("mixbar")?.getClientRects().length > 0,
+    testPanelVisible: document.getElementById("test-route-panel")?.getClientRects().length > 0
+  }));
+  assert.equal(initialNavigation.activeTab, "tab-tracks", "six-track editor must be the initial active workspace");
+  assert.equal(initialNavigation.cards, 6, "all six part cards must be present in the main workspace");
+  assert.equal(initialNavigation.diagnosticVisible, false, "audio diagnostics must be hidden from the primary workflow");
+  assert.equal(initialNavigation.mixVisible, false, "duplicate global mix controls must be hidden from the primary workflow");
+  assert.equal(initialNavigation.testPanelVisible, true, "test route panel is shown only for test-mode imports");
 
   const audioDiagnosticReport = await page.evaluate(async () => {
     const output = await runAudioOutputDiagnostic();
@@ -123,6 +136,7 @@ try {
     assert.ok(trackReport[track] > 0, track + " track must contain playable notes; report=" + JSON.stringify(trackReport));
   }
 
+  await page.locator('#tab-step').click();
   const playedVariants = [];
   for (const variant of ["A", "B", "C"]) {
     await page.locator("#drum-candidate-" + variant).click();
@@ -143,6 +157,7 @@ try {
   const volumeCheck = await page.evaluate(() => ({ guitar: document.getElementById("guitar-volume").value, mixStatus: document.getElementById("arrangement-mix-status")?.textContent || "" }));
   assert.equal(volumeCheck.guitar, "55", "guitar volume fader must accept live input");
 
+  await page.locator('#tab-tracks').click();
   await page.waitForFunction(() => window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length === 6 && document.getElementById('view-tracks')?.classList.contains('hidden') === false);
   const sixTrackUi = await page.evaluate(() => ({
     cards: [...document.querySelectorAll("#view-tracks [data-track-card]")].map(card => ({
@@ -178,7 +193,7 @@ try {
     variation: document.getElementById("variationbar")?.parentElement?.id,
     arrangement: document.getElementById("arrangementbar")?.parentElement?.id
   }));
-  assert.deepEqual(Object.values(drumPanelPlacement), ["view-step","view-step","view-step","view-step"],
+  assert.deepEqual(Object.values(drumPanelPlacement), ["drum-advanced-content","drum-advanced-content","drum-advanced-content","drum-advanced-content"],
     "drum-specific arrangement panels must stay inside DRUM STEP, not dominate the main six-track view");
   assert.ok(sixTrackUi.cards.every(card => card.enabled === true), "all six tracks must start enabled");
   assert.equal(sixTrackUi.drumGridMounted, true, "existing STEP grid must be mounted inside the drums card");
