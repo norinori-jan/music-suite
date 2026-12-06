@@ -12,6 +12,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Unbounded:wght@400;700;900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 <style>
+ #test-route-panel{display:none!important} #test-route-panel.test-route-active{display:block!important}
+
 :root{
   --bg:#03030a; --s1:#080910; --s2:#0e0f1a; --s3:#141626;
   --bd:rgba(255,255,255,.055); --bd2:rgba(255,255,255,.10);
@@ -2911,6 +2913,7 @@ function checkIncomingImport(){
       const intro=document.getElementById('test-route-intro');
       const result=document.getElementById('test-route-result');
       const one=document.getElementById('test-check-1'),two=document.getElementById('test-check-2');
+       document.getElementById('test-route-panel')?.classList.add('test-route-active');
       if(intro)intro.textContent='標準テスト曲を受信しました。①で未編集データを確認し、STEP画面のセルを1つクリックしてから②を確認してください。最後は「Composition Canvasへ戻る」で編集済みの曲を引き継ぎます。';
       if(result)result.textContent='テスト曲を受信しました。最初に①を押してください。';
       if(one)one.disabled=false;if(two)two.disabled=false;
