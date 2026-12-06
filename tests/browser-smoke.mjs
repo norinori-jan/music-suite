@@ -164,20 +164,22 @@ try {
   const busMixCheck = await page.evaluate(() => {
     const ids = ["melody", "piano", "guitar", "bass", "strings", "drums"];
     const results = ids.map(id => {
-      const bus = id === "drums" ? drumBus : id+"Bus" in window ? window[id+"Bus"] : null;
+      const buses = { melody: melodyBus, piano: pianoBus, guitar: guitarBus, bass: bassBus, strings: stringsBus, drums: drumBus };
+      const bus = buses[id];
       const slider = document.getElementById(id === "drums" ? "drum-volume" : id+"-volume");
       if (!bus || !slider) return { id, available: false };
       const before = bus.gain.value;
       slider.value = "23";
       slider.dispatchEvent(new Event("input", { bubbles: true }));
       const after = bus.gain.value;
+      const profileGain = ARRANGEMENT_MIX_PROFILES[APP.activeDrumVariant || "A"].gain[id === "drums" ? "drum" : id];
       slider.value = "70";
       slider.dispatchEvent(new Event("input", { bubbles: true }));
-      return { id, available: true, before, after };
+      return { id, available: true, before, after, expected: .23 * profileGain };
     });
     return results;
   });
-  assert.ok(busMixCheck.every(result => result.available && Math.abs(result.after - .23) < .08), "each volume fader must change its actual audio bus gain");
+  assert.ok(busMixCheck.every(result => result.available && Math.abs(result.after - result.expected) < .08), "each volume fader must change its actual audio bus gain");
   const independentMix = await page.evaluate(() => {
     const ids = ["melody", "piano", "guitar", "bass", "strings", "drums"];
     const results = ids.map(id => {
