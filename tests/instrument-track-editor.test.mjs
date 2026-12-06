@@ -27,6 +27,11 @@ test("all six instrument cards are created together, without selector-only UI",a
  for(const id of ids)assert.ok(editor.includes(id+":{label:"),id);
 });
 
+test("bass note editor enforces the playable 24-60 MIDI range",async()=>{
+ const editor=await readFile(editorPath,"utf8");
+ assert.ok(editor.includes("const pitchMin=track==='bass'?24:0,pitchMax=track==='bass'?60:127"));
+ assert.ok(editor.includes("min=\"'+(track==='bass'?24:0)+'\" max=\"'+(track==='bass'?60:127)+'\""));
+});
 test("each card has independent ON/OFF, volume, audition, and note editing controls",async()=>{
  const editor=await readFile(editorPath,"utf8");
  for(const token of ["data-track-enabled","data-track-volume",'data-action="audition"','data-action="add"','data-action="update"','data-action="delete"'])assert.ok(editor.includes(token),token);
