@@ -1552,6 +1552,7 @@ async function runTrackAudioDiagnostic(){
       ['メロディ',when=>{const voice=melodyVoice.source==='violin-sample'?melodySampler:getMelodySynth();voice.triggerAttackRelease('E5',.82,when,.78);}],
       ['ピアノ',when=>playPianoEvent({pitches:[60,64,67],durationSeconds:.42,velocity:.7},when)],
       ['ギター',when=>playGuitarEvent({pitches:[55,59,62],durationBeats:.5,velocity:.65,instrument:'acoustic'},when,bpm)],
+      ['ストリングス',when=>getStringsSynth().triggerAttackRelease('C4','2n',when,.62)],
       ['ベース',when=>playBassNote({pitch:36,velocity:.75},.35,when,null,APP.activeDrumVariant||'A')],
       ['ドラム',when=>playHit(36,.8,when,false)]
     ];
@@ -1560,7 +1561,7 @@ async function runTrackAudioDiagnostic(){
     const durationMs=(tests.length-1)*spacing*1000+1150;
     window.__lastTrackAudioDiagnostic={melodySource:melodyVoice.source,failedTracks};
     setAudioDiagnosticStatus('個別試聴中: メロディ → ピアノ → ギター → ベース → ドラム / メロディ音源: '+melodyVoice.label+(failedTracks.length?' / 送出失敗: '+failedTracks.join('・'):''));
-    setTimeout(()=>{audioDiagnosticBusy=false;setAudioDiagnosticStatus('個別試聴終了。メロディ音源: '+melodyVoice.label+(failedTracks.length?' / 送出失敗: '+failedTracks.join('・'):' / 5パートの音を確認してください'));},durationMs);
+    setTimeout(()=>{audioDiagnosticBusy=false;setAudioDiagnosticStatus('個別試聴終了。メロディ音源: '+melodyVoice.label+(failedTracks.length?' / 送出失敗: '+failedTracks.join('・'):' / 6パートの音を確認してください'));},durationMs);
     return tests.map(item=>item[0]);
   }catch(error){audioDiagnosticBusy=false;setAudioDiagnosticStatus('トラック診断エラー: '+error.message,true);console.error('[music-suite] track diagnostic failed',error);return null;}
 }
@@ -1581,15 +1582,16 @@ async function runSimultaneousAudioDiagnostic(){
       schedule('メロディ',()=>{const voice=melodyVoice.source==='violin-sample'?melodySampler:getMelodySynth();voice.triggerAttackRelease(melodyNote,beatSeconds*.94,at,.8);});
       if(beat%2===0)schedule('ピアノ',()=>playPianoEvent({pitches:beat%4===0?[60,64,67]:[57,60,64],durationSeconds:beatSeconds*1.65,velocity:.54},at));
       schedule('ギター',()=>playGuitarEvent({pitches:beat%2===0?[48,55,60]:[50,57,62],durationBeats:.68,velocity:.46,instrument:'acoustic'},at,bpm));
+      if(beat%4===0)schedule('ストリングス',()=>getStringsSynth().triggerAttackRelease(beat===0?'C4':'A3','2n',at,.48));
       schedule('ベース',()=>playBassNote({pitch:bass[beat],velocity:.64},beatSeconds*.82,at,null,variant));
       schedule('ドラム',()=>playHit(beat%4===0?36:(beat%4===2?38:42),.56,at,false));
     }
     window.__lastEnsembleAudioDiagnostic={melodySource:melodyVoice.source,failedTracks};
     startAudioMeterMonitor();
     const durationMs=beatSeconds*8*1000+1000;
-    setAudioDiagnosticStatus('5パート同時再生を送信しました。メロディ音源: '+melodyVoice.label+' / '+(failedTracks.length?'送出失敗: '+failedTracks.join('・'):'全パートをスケジュール')+' / 約'+(durationMs/1000).toFixed(1)+'秒、MASTERレベルを確認してください');
+    setAudioDiagnosticStatus('6パート同時再生を送信しました。メロディ音源: '+melodyVoice.label+' / '+(failedTracks.length?'送出失敗: '+failedTracks.join('・'):'全パートをスケジュール')+' / 約'+(durationMs/1000).toFixed(1)+'秒、MASTERレベルを確認してください');
     setTimeout(()=>{stopAudioMeterMonitor();audioDiagnosticBusy=false;setAudioDiagnosticStatus('同時試聴終了。メロディ音源: '+melodyVoice.label+(failedTracks.length?' / 送出失敗: '+failedTracks.join('・'):' / 音割れ・音量差・途切れを確認してください'));},durationMs);
-    return {scheduledBeats:8,tracks:['メロディ','ピアノ','ギター','ベース','ドラム'],bpm,variant,melodySource:melodyVoice.source,failedTracks};
+    return {scheduledBeats:8,tracks:['メロディ','ピアノ','ギター','ストリングス','ベース','ドラム'],bpm,variant,melodySource:melodyVoice.source,failedTracks};
   }catch(error){
     audioDiagnosticBusy=false;setAudioDiagnosticStatus('同時試聴エラー: '+error.message,true);console.error('[music-suite] ensemble diagnostic failed',error);return null;
   }
