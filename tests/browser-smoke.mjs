@@ -81,15 +81,15 @@ try {
   });
   assert.equal(audioDiagnosticReport.output?.rawState, "running", "Web Audio output context must be running");
   assert.equal(audioDiagnosticReport.tone?.rawState, "running", "Tone.js context must be running");
-  assert.deepEqual(audioDiagnosticReport.tracks, ["メロディ", "ピアノ", "ギター", "ストリングス", "ベース", "ドラム"], "all five track diagnostics must be callable");
+  assert.deepEqual(audioDiagnosticReport.tracks, ["メロディ", "ピアノ", "ギター", "ストリングス", "ベース", "ドラム"], "all six track diagnostics must be callable");
   await page.waitForTimeout(5400);
   const ensembleDiagnosticReport = await page.evaluate(async () => {
     const result = await runSimultaneousAudioDiagnostic();
     return { available: typeof runSimultaneousAudioDiagnostic === "function", meterAvailable: !!masterMeter, result };
   });
-  assert.equal(ensembleDiagnosticReport.available, true, "five-track ensemble diagnostic must be available");
+  assert.equal(ensembleDiagnosticReport.available, true, "six-track ensemble diagnostic must be available");
   assert.equal(ensembleDiagnosticReport.meterAvailable, true, "master output meter must be initialized");
-  assert.deepEqual(ensembleDiagnosticReport.result?.tracks, ["メロディ", "ピアノ", "ギター", "ストリングス", "ベース", "ドラム"], "ensemble diagnostic must schedule all five tracks");
+  assert.deepEqual(ensembleDiagnosticReport.result?.tracks, ["メロディ", "ピアノ", "ギター", "ストリングス", "ベース", "ドラム"], "ensemble diagnostic must schedule all six tracks");
   await page.waitForFunction(() => !getAudioPlaybackDiagnostics().meterMonitoring, null, { timeout: 10000 });
   const audioStateAfterEnsemble = await page.evaluate(() => getAudioPlaybackDiagnostics());
   assert.equal(audioStateAfterEnsemble.meterMonitoring, false, "master meter monitor must stop after ensemble audition");
@@ -108,6 +108,7 @@ try {
       melody: tracks.melody?.notes?.length || 0,
       piano: tracks.piano?.notes?.length || 0,
       guitar: tracks.guitar?.notes?.length || 0,
+      strings: tracks.strings?.notes?.length || 0,
       bass: tracks.bass?.notes?.length || 0,
       drums: tracks.drums?.notes?.length || 0,
       bassNotes,
@@ -118,7 +119,7 @@ try {
   });
   assert.equal(trackReport.imported, true, "Composition Canvas project must reach BEAT//LAB");
   assert.deepEqual(trackReport.duplicateBassStarts, [], "monophonic bass must not schedule simultaneous attacks");
-  for (const track of ["melody", "piano", "guitar", "bass", "drums"]) {
+  for (const track of ["melody", "piano", "guitar", "strings", "bass", "drums"]) {
     assert.ok(trackReport[track] > 0, track + " track must contain playable notes; report=" + JSON.stringify(trackReport));
   }
 
@@ -204,6 +205,17 @@ try {
   assert.equal(independentSnapshots.bAfterEdit, independentSnapshots.beforeB + 1, "B piano edit must update only B");
   assert.equal(independentSnapshots.aUnchanged, true, "editing B must not mutate A");
   assert.equal(independentSnapshots.restoredVariant, independentSnapshots.active);
+  const allSnapshotExport = await page.evaluate(() => {
+    const data = buildExportData();
+    return {
+      active: data.activeArrangement,
+      variants: ["A", "B", "C"].map(id => ({
+        id,
+        tracks: ["melody", "piano", "guitar", "bass", "strings", "drums"].filter(name => Array.isArray(data.arrangements?.[id]?.tracks?.[name]?.notes))
+      }))
+    };
+  });
+  assert.deepEqual(allSnapshotExport.variants.map(v => v.tracks), Array(3).fill(["melody", "piano", "guitar", "bass", "strings", "drums"]), "JSON export must preserve all six tracks for A/B/C");
   await page.locator("#tab-step").click();
   await page.waitForFunction(() => document.querySelector("#view-step #step-grid-wrap") !== null);
   await page.evaluate(() => { getPianoSampler(); getGuitarSampler(); getElectricGuitarSampler(); getBassSampler(); });
