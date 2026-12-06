@@ -161,6 +161,33 @@ try {
   assert.ok(sixTrackUi.cards.every(card => card.enabled === true), "all six tracks must start enabled");
   assert.equal(sixTrackUi.drumGridMounted, true, "existing STEP grid must be mounted inside the drums card");
   assert.ok(sixTrackUi.drumGridRows > 0, "drum STEP rows must remain editable");
+  const independentMix = await page.evaluate(() => {
+    const ids = ["melody", "piano", "guitar", "bass", "strings", "drums"];
+    const results = ids.map(id => {
+      const card = document.querySelector('[data-track-card="'+id+'"]');
+      const enabled = card.querySelector("[data-track-enabled]");
+      enabled.checked = false;
+      enabled.dispatchEvent(new Event("change", { bubbles: true }));
+      const globalEnabled = document.getElementById(id === "drums" ? "drums-enabled" : id+"-enabled").checked;
+      const volume = card.querySelector("[data-track-volume]");
+      volume.value = "41";
+      volume.dispatchEvent(new Event("input", { bubbles: true }));
+      const globalVolume = document.getElementById(id === "drums" ? "drum-volume" : id+"-volume").value;
+      enabled.checked = true;
+      enabled.dispatchEvent(new Event("change", { bubbles: true }));
+      volume.value = "70";
+      volume.dispatchEvent(new Event("input", { bubbles: true }));
+      return { id, globalEnabled, globalVolume };
+    });
+    const cell = document.querySelector("#track-editor-drum-host .sc");
+    const cellId = cell?.id;
+    const before = cellId ? APP.pattern[cellId.replace(/^sc-/, "").replace(/-(\\d+)$/, ":$1")] || 0 : 0;
+    cell?.click();
+    const after = cellId ? APP.pattern[cellId.replace(/^sc-/, "").replace(/-(\\d+)$/, ":$1")] || 0 : 0;
+    return { results, drumCellChanged: after !== before };
+  });
+  assert.ok(independentMix.results.every(result => result.globalEnabled === false && result.globalVolume === "41"), "each card ON/OFF and volume must update its own mix controls");
+  assert.equal(independentMix.drumCellChanged, true, "drum STEP clicks must edit the active pattern from the integrated card");
   const snapshotEdit = await page.evaluate(() => {
     const pianoCard = document.querySelector('[data-track-card="piano"]');
     const before = APP.arrangements[APP.activeDrumVariant].tracks.piano.notes.length;
