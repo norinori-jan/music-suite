@@ -161,6 +161,23 @@ try {
   assert.ok(sixTrackUi.cards.every(card => card.enabled === true), "all six tracks must start enabled");
   assert.equal(sixTrackUi.drumGridMounted, true, "existing STEP grid must be mounted inside the drums card");
   assert.ok(sixTrackUi.drumGridRows > 0, "drum STEP rows must remain editable");
+  const busMixCheck = await page.evaluate(() => {
+    const ids = ["melody", "piano", "guitar", "bass", "strings", "drums"];
+    const results = ids.map(id => {
+      const bus = id === "drums" ? drumBus : id+"Bus" in window ? window[id+"Bus"] : null;
+      const slider = document.getElementById(id === "drums" ? "drum-volume" : id+"-volume");
+      if (!bus || !slider) return { id, available: false };
+      const before = bus.gain.value;
+      slider.value = "23";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      const after = bus.gain.value;
+      slider.value = "70";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      return { id, available: true, before, after };
+    });
+    return results;
+  });
+  assert.ok(busMixCheck.every(result => result.available && Math.abs(result.after - .23) < .08), "each volume fader must change its actual audio bus gain");
   const independentMix = await page.evaluate(() => {
     const ids = ["melody", "piano", "guitar", "bass", "strings", "drums"];
     const results = ids.map(id => {
