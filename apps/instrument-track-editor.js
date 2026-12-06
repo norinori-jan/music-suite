@@ -173,6 +173,10 @@ function ensureDrumToggle(){
 function addUi(){
  const tabs=$('tabs'),libTab=$('tab-lib'),views=$('views'),libView=$('view-lib');if(!tabs||!libTab||!views||!libView)return;
  const tab=document.createElement('button');tab.className='tab';tab.id='tab-tracks';tab.type='button';tab.textContent='🎼 6楽器';tab.addEventListener('click',()=>switchView('tracks'));tabs.insertBefore(tab,$('tab-step')||libTab);
+ const more=document.createElement('details');more.id='more-tools-menu';more.innerHTML='<summary>その他</summary><div class="more-tools-items"></div>';
+ const moreItems=more.querySelector('.more-tools-items');
+ ['tab-lib','tab-ai','tab-export'].forEach(id=>{const item=$(id);if(item)moreItems.appendChild(item);});
+ tabs.appendChild(more);
  const view=document.createElement('div');view.className='view hidden';view.id='view-tracks';editorView=view;
  const cards=TRACK_IDS.map(track=>{
   const t=TRACKS[track],isDrums=track==='drums';
@@ -192,6 +196,7 @@ function addUi(){
  views.insertBefore(view,libView);
  const style=document.createElement('style');style.textContent=
  '#view-tracks{background:var(--bg);min-height:0;height:100%;overflow:auto}'+
+ '#more-tools-menu{position:relative;margin-left:auto;align-self:center;font-size:11px}#more-tools-menu>summary{cursor:pointer;list-style:none;padding:7px 12px;border:1px solid var(--bd);border-radius:6px;color:var(--mu);font-weight:700}#more-tools-menu>summary::-webkit-details-marker{display:none}#more-tools-menu[open] .more-tools-items{position:absolute;right:0;top:calc(100% + 5px);z-index:30;display:flex;flex-direction:column;min-width:150px;padding:6px;background:var(--s1);border:1px solid var(--bd2);border-radius:7px;box-shadow:0 8px 24px #0005}#more-tools-menu .tab{width:100%;text-align:left;justify-content:flex-start}'+
  '.track-edit-details{padding:0 9px 9px}.track-edit-details>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--bd);border-radius:5px;color:var(--acc);font-size:10px;font-weight:700}.track-edit-details>summary::-webkit-details-marker{display:none}.track-edit-details[open]>summary{margin-bottom:8px;background:var(--s2)}.track-edit-details .track-note-controls{padding:4px 0 0}.track-note-actions button:disabled{opacity:.35;cursor:not-allowed}'+
  '.track-editor-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;background:var(--s1);border-bottom:1px solid var(--bd2);flex-wrap:wrap;position:sticky;top:0;z-index:5}'+
  '.track-editor-head strong{font:700 13px Unbounded,sans-serif;color:var(--acc)}.track-editor-description{font-size:9px;color:var(--mu);margin-top:5px}'+
