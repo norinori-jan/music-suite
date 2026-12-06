@@ -968,9 +968,11 @@ function createDrumCandidates(){
     });
     variants[id]={label:def.label,sections};
   });
-  APP.drumVariants=variants;APP.activeDrumVariant='A';APP.arrangements={};
+  APP.drumVariants=variants;APP.activeDrumVariant='A';
+  // Keep imported/custom A/B/C instrument snapshots intact; only create missing snapshots.
+  if(!APP.arrangements||typeof APP.arrangements!=='object')APP.arrangements={};
   applyDrumCandidateState('A');
-  ensureArrangementTrackSnapshots(true);
+  ensureArrangementTrackSnapshots(false);
   const status=document.getElementById('drum-candidate-status');if(status)status.textContent='A・B・Cを生成しました。ドラム単独／全体再生で比較できます';
   return true;
 }
