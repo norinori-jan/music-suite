@@ -21,7 +21,9 @@ function ensureSnapshot(){
  const id=variant();
  if(!APP.arrangements||typeof APP.arrangements!=='object')APP.arrangements={};
  if(!APP.arrangements[id]&&typeof captureArrangementTrackSnapshot==='function')captureArrangementTrackSnapshot(id,APP.sections,true);
- return APP.arrangements[id]||null;
+ const snapshot=APP.arrangements[id]||null;
+ if(snapshot&&(!snapshot.tracks||typeof snapshot.tracks!=='object'))snapshot.tracks={};
+ return snapshot;
 }
 function notesFor(track){
  if(track==='drums')return typeof arrangementDrumNotesFromSections==='function'?arrangementDrumNotesFromSections(APP.sections,window.__compositionBaseProject||{}):[];
