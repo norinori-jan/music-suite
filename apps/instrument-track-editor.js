@@ -49,7 +49,8 @@ function card(track){return editorView?.querySelector('[data-track-card="'+track
 function field(track,name){return card(track)?.querySelector('[data-field="'+name+'"]');}
 function readForm(track){
  const pitch=Number(field(track,'pitch')?.value),startBeat=Number(field(track,'start')?.value),durationBeats=Number(field(track,'duration')?.value),vel=Number(field(track,'velocity')?.value),end=APP.bars*APP.timeSig;
- if(!Number.isInteger(pitch)||pitch<0||pitch>127)throw new Error('音程はMIDI 0〜127で入力してください');
+ const pitchMin=track==='bass'?24:0,pitchMax=track==='bass'?60:127;
+ if(!Number.isInteger(pitch)||pitch<pitchMin||pitch>pitchMax)throw new Error(TRACKS[track].label+'の音程はMIDI '+pitchMin+'〜'+pitchMax+'で入力してください');
  if(!Number.isFinite(startBeat)||startBeat<0||startBeat>=end)throw new Error('開始位置が曲の範囲外です');
  if(!Number.isFinite(durationBeats)||durationBeats<=0||startBeat+durationBeats>end+1e-6)throw new Error('音符の長さが曲の範囲外です');
  if(!Number.isInteger(vel)||vel<1||vel>127)throw new Error('ベロシティは1〜127で入力してください');
@@ -176,7 +177,7 @@ function addUi(){
   const editor=isDrums?
    '<div class="track-drum-help"><p>既存のSTEPシーケンサーをここに常時表示します。通常のSTEP画面と同じパターンデータを編集します。</p><div id="track-editor-drum-host"></div></div>':
    '<div class="track-note-controls"><div class="track-note-fields">'+
-   '<label>Pitch (MIDI)<input class="inp" data-field="pitch" type="number" min="0" max="127" value="'+t.pitch+'"></label>'+
+   '<label>Pitch (MIDI)<input class="inp" data-field="pitch" type="number" min="'+(track==='bass'?24:0)+'" max="'+(track==='bass'?60:127)+'" value="'+t.pitch+'"></label>'+
    '<label>Start (beat)<input class="inp" data-field="start" type="number" min="0" step="0.25" value="0"></label>'+
    '<label>Duration<input class="inp" data-field="duration" type="number" min="0.0625" step="0.25" value="0.5"></label>'+
    '<label>Velocity<input class="inp" data-field="velocity" type="number" min="1" max="127" value="90"></label>'+
