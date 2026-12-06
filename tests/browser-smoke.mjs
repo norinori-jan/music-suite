@@ -276,6 +276,32 @@ try {
   });
   assert.equal(legacyRepair.missingGuitarRebuilt, true, "missing legacy track data must be reconstructed from project harmony");
   assert.equal(legacyRepair.explicitEmptyStringsPreserved, true, "an intentional empty track must not be auto-filled");
+  const persistedProjectName = await page.evaluate(() => document.getElementById("project-name").value);
+  const persistedBeforeReload = await page.evaluate(name => {
+    const projects = JSON.parse(localStorage.getItem("msuite_projects") || "[]");
+    const saved = projects.find(project => project.name === name);
+    return {
+      found: !!saved,
+      variants: ["A", "B", "C"].map(id => Object.fromEntries(
+        ["melody", "piano", "guitar", "bass", "strings", "drums"].map(track => [track, saved?.arrangements?.[id]?.tracks?.[track]?.notes?.length ?? -1])
+      ))
+    };
+  }, persistedProjectName);
+  assert.equal(persistedBeforeReload.found, true, "edited composition must be saved to the local project library");
+  assert.ok(persistedBeforeReload.variants.every(variant => Object.values(variant).every(count => count >= 0)), "local save must retain all six tracks for A/B/C");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => !!document.getElementById("project-name") && !!window.MusicSuiteTrackEditor, null, { timeout: 15000 });
+  const persistedAfterReload = await page.evaluate(name => {
+    const projects = JSON.parse(localStorage.getItem("msuite_projects") || "[]");
+    const saved = projects.find(project => project.name === name);
+    return {
+      found: !!saved,
+      variants: ["A", "B", "C"].map(id => Object.fromEntries(
+        ["melody", "piano", "guitar", "bass", "strings", "drums"].map(track => [track, saved?.arrangements?.[id]?.tracks?.[track]?.notes?.length ?? -1])
+      ))
+    };
+  }, persistedProjectName);
+  assert.deepEqual(persistedAfterReload, persistedBeforeReload, "local project library must preserve all six A/B/C tracks across a real page reload");
   const allSnapshotExport = await page.evaluate(() => {
     const data = buildExportData();
     return {
