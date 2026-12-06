@@ -241,7 +241,7 @@ function addUi(){
   data.arrangements=cloneRhythmData(APP.arrangements||{});data.activeArrangement=variant();
   return data;
  };
- mountStepGrid();renderTrackEditor();
+ restoreStepGrid();renderTrackEditor();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addUi,{once:true});else addUi();
 window.MusicSuiteTrackEditor={
