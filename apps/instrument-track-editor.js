@@ -203,7 +203,11 @@ function addUi(){
  '.track-drum-help{padding:9px;display:flex;flex-direction:column;gap:6px}.track-drum-help>p{font-size:9px;color:var(--mu)}#track-editor-drum-host{display:flex;min-height:260px;flex-direction:column;overflow:auto}#track-editor-drum-host .step-grid-wrap{min-height:0}'+
  '@media(max-width:850px){#track-editor-grid{grid-template-columns:1fr}}@media(max-width:520px){.track-editor-head{align-items:flex-start}.track-card-head{align-items:flex-start}.track-card-controls{gap:5px}.track-note-fields input,.track-note-fields select{width:76px}.track-note-list th,.track-note-list td{padding:5px 3px;font-size:8px}}';
  document.head.appendChild(style);
- stepView=$('view-step');stepTopbar=stepView?.querySelector('.step-topbar');stepGrid=$('step-grid-wrap');drumHost=$('track-editor-drum-host');
+ stepView=$('view-step');
+  ['variationbar','arrangementbar','drum-idea-panel','drum-candidate-panel'].forEach(id=>{
+   const panel=$(id);if(panel&&stepView)stepView.insertBefore(panel,stepView.querySelector('.step-topbar')||stepView.firstChild);
+  });
+  stepTopbar=stepView?.querySelector('.step-topbar');stepGrid=$('step-grid-wrap');drumHost=$('track-editor-drum-host');
  ensureDrumToggle();
  $('track-editor-variant').addEventListener('change',e=>changeVariant(e.target.value));
  $('track-editor-fullmix').addEventListener('click',()=>togglePlay());
