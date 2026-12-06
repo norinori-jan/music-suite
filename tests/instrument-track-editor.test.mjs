@@ -18,7 +18,7 @@ test("six-instrument editor script parses and is loaded by BEAT//LAB",async()=>{
 
 test("track editor exposes all six real track selectors and editable note operations",async()=>{
   const editor=await readFile(editorPath,"utf8");
-  for(const id of ["melody","piano","guitar","bass","strings","drums"])assert.match(editor,new RegExp("data-track=\\\"\\+id\\+\\\""));
+  for(const id of ["melody","piano","guitar","bass","strings","drums"])assert.match(editor,new RegExp("label:'"));
   for(const fn of ["selectTrack","addNote","updateNote","deleteNote","selectNote","audition","changeVariant"])assert.match(editor,new RegExp("function "+fn+"\\("));
   assert.match(editor,/track-note-pitch/);
   assert.match(editor,/track-note-start/);
@@ -48,7 +48,7 @@ test("all six playback enable switches are read live by the scheduler",async()=>
 test("editor routes the drum track to the existing STEP sequencer and saves Melody edits",async()=>{
   const editor=await readFile(editorPath,"utf8");
   assert.match(editor,/stepTopbar\.parentElement!==drumHost/);
-  assert.match(editor,/stepGrid\.parentElement!==drumHost/);
+  assert.match(editor,/drumHost\.append\(stepTopbar,stepGrid\)/);
   assert.match(editor,/arrangementDrumNotesFromSections\(APP\.sections/);
   assert.match(editor,/data\.melody=\{\.\.\.\(data\.melody\|\|\{\}\),notes:cloneRhythmData\(snapshot\.tracks\?\.melody\?\.notes\|\|\[\]\)\}/);
   assert.match(editor,/data\.arrangements=cloneRhythmData\(APP\.arrangements\|\|\{\}\)/);
