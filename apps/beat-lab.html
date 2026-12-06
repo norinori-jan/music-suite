@@ -288,8 +288,8 @@ body{padding-bottom:env(safe-area-inset-bottom)}
   <strong style="color:var(--acc)">🔊 AUDIO CHECK</strong>
   <button class="btn" type="button" onclick="runAudioOutputDiagnostic()">① 出力経路テスト</button>
   <button class="btn" type="button" onclick="runToneEngineDiagnostic()">② Tone.jsテスト</button>
-  <button class="btn" type="button" onclick="runTrackAudioDiagnostic()">③ 5パート個別テスト</button>
-  <button class="btn pri" type="button" onclick="runSimultaneousAudioDiagnostic()">④ 5パート同時試聴</button>
+  <button class="btn" type="button" onclick="runTrackAudioDiagnostic()">③ 6パート個別テスト</button>
+  <button class="btn pri" type="button" onclick="runSimultaneousAudioDiagnostic()">④ 6パート同時試聴</button>
   <label style="display:flex;align-items:center;gap:4px">DRUM KIT
     <select id="drum-sample-format" class="inp" style="font-size:10px;padding:4px"><option value="wav">WAV 24-bit</option><option value="ogg">OGG q8</option></select>
   </label>
@@ -311,7 +311,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
   <label style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="strings-enabled" checked> 🎻 ストリングス</label>
   <label style="display:flex;align-items:center;gap:5px">音量 <input id="strings-volume" type="range" min="0" max="100" value="32" style="width:70px"></label>
   <label style="display:flex;align-items:center;gap:5px">🥁 ドラム音量 <input id="drum-volume" type="range" min="0" max="100" value="72" style="width:70px"></label>
-  <span id="mix-status" style="color:var(--mu)">メロディ・ベース・ピアノ・ギター・ドラムを同時に試聴できます</span><span id="arrangement-mix-status" style="color:var(--acc);font-weight:700">A MIX · BALANCED</span>
+  <span id="mix-status" style="color:var(--mu)">メロディ・ピアノ・ギター・ベース・ストリングス・ドラムを同時に試聴できます</span><span id="arrangement-mix-status" style="color:var(--acc);font-weight:700">A MIX · BALANCED</span>
   <button class="btn" type="button" onclick="resetMixVolumes()">音量を基準値に戻す</button>
   <button class="btn pri" id="ai-mix-preview-btn" onclick="playMelodyDrumPreview()" style="display:none">▶ AI伴奏をメロディと同時試聴</button>
 </div>
@@ -377,7 +377,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 
 <!-- TABS -->
 <div id="tabs">
-  <button class="tab active" id="tab-step"   onclick="switchView('step')">⊞ STEP</button>
+  <button class="tab active" id="tab-step"   onclick="switchView('step')">🥁 DRUM STEP</button>
   <button class="tab"        id="tab-lib"    onclick="switchView('lib')">📚 PATTERNS</button>
   <button class="tab"        id="tab-ai"     onclick="switchView('ai')">🤖 AI</button>
   <button class="tab"        id="tab-export" onclick="switchView('export')">⬇ EXPORT</button>
@@ -2992,7 +2992,7 @@ document.addEventListener('keydown',e=>{
   applyLibraryPatternSilent(LIBRARY['J-Pop / Rock'][0]);
   renderStepGrid();
   checkIncomingImport();
-  setStatus('ok','BEAT//LAB 起動完了 — STEPでパターン編集、PATTERNSでプリセット選択');
+  setStatus('ok','BEAT//LAB 起動完了 — 6楽器を同時編集。ドラムはDRUM STEPでも編集できます');
   renderRhythmVariationSelect();
   renderArrangementEffects();
   if(window.__compositionBaseProject?.arrangement){
