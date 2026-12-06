@@ -141,6 +141,71 @@ try {
   await page.locator("#guitar-volume").evaluate(el => { el.value = "55"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   const volumeCheck = await page.evaluate(() => ({ guitar: document.getElementById("guitar-volume").value, mixStatus: document.getElementById("arrangement-mix-status")?.textContent || "" }));
   assert.equal(volumeCheck.guitar, "55", "guitar volume fader must accept live input");
+
+  await page.locator("#tab-tracks").click();
+  await page.waitForFunction(() => window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length === 6);
+  const sixTrackUi = await page.evaluate(() => ({
+    cards: [...document.querySelectorAll("#view-tracks [data-track-card]")].map(card => ({
+      id: card.dataset.trackCard,
+      visible: card.getClientRects().length > 0,
+      enabled: card.querySelector("[data-track-enabled]")?.checked,
+      volume: card.querySelector("[data-track-volume]")?.value
+    })),
+    drumGridMounted: document.querySelector("#track-editor-drum-host #step-grid-wrap") !== null,
+    drumGridRows: document.querySelectorAll("#track-editor-drum-host .drum-row").length,
+    selectedVariant: document.getElementById("track-editor-variant")?.value
+  }));
+  assert.deepEqual(sixTrackUi.cards.map(card => card.id), ["melody", "piano", "guitar", "bass", "strings", "drums"]);
+  assert.ok(sixTrackUi.cards.every(card => card.visible), "all six editor cards must be simultaneously visible");
+  assert.ok(sixTrackUi.cards.every(card => card.enabled === true), "all six tracks must start enabled");
+  assert.equal(sixTrackUi.drumGridMounted, true, "existing STEP grid must be mounted inside the drums card");
+  assert.ok(sixTrackUi.drumGridRows > 0, "drum STEP rows must remain editable");
+  const snapshotEdit = await page.evaluate(() => {
+    const pianoCard = document.querySelector('[data-track-card="piano"]');
+    const before = APP.arrangements[APP.activeDrumVariant].tracks.piano.notes.length;
+    pianoCard.querySelector('[data-field="pitch"]').value = "64";
+    pianoCard.querySelector('[data-field="start"]').value = "0";
+    pianoCard.querySelector('[data-field="duration"]').value = "1";
+    pianoCard.querySelector('[data-field="velocity"]').value = "92";
+    pianoCard.querySelector('[data-action="add"]').click();
+    const afterAdd = APP.arrangements[APP.activeDrumVariant].tracks.piano.notes.length;
+    pianoCard.querySelector('[data-field="pitch"]').value = "65";
+    pianoCard.querySelector('[data-action="update"]').click();
+    const updatedPitch = APP.arrangements[APP.activeDrumVariant].tracks.piano.notes.at(-1).pitch;
+    pianoCard.querySelector('[data-action="delete"]').click();
+    const afterDelete = APP.arrangements[APP.activeDrumVariant].tracks.piano.notes.length;
+    const variant = APP.activeDrumVariant;
+    return { before, afterAdd, updatedPitch, afterDelete, variant };
+  });
+  assert.equal(snapshotEdit.afterAdd, snapshotEdit.before + 1, "adding a piano note must update the active snapshot");
+  assert.equal(snapshotEdit.updatedPitch, 65, "updating a piano note must change its pitch");
+  assert.equal(snapshotEdit.afterDelete, snapshotEdit.before, "deleting a piano note must remove it from the active snapshot");
+  const independentSnapshots = await page.evaluate(() => {
+    const active = APP.activeDrumVariant;
+    const beforeA = APP.arrangements.A.tracks.piano.notes.length;
+    const beforeB = APP.arrangements.B.tracks.piano.notes.length;
+    const select = document.getElementById("track-editor-variant");
+    select.value = "B";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    const bAfterSwitch = APP.activeDrumVariant === "B" && APP.arrangements.B.tracks.piano.notes.length === beforeB;
+    const card = document.querySelector('[data-track-card="piano"]');
+    card.querySelector('[data-field="pitch"]').value = "67";
+    card.querySelector('[data-field="start"]').value = "1";
+    card.querySelector('[data-field="duration"]').value = "1";
+    card.querySelector('[data-field="velocity"]').value = "88";
+    card.querySelector('[data-action="add"]').click();
+    const bAfterEdit = APP.arrangements.B.tracks.piano.notes.length;
+    const aUnchanged = APP.arrangements.A.tracks.piano.notes.length === beforeA;
+    select.value = active;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return { active, beforeA, beforeB, bAfterSwitch, bAfterEdit, aUnchanged, restoredVariant: APP.activeDrumVariant };
+  });
+  assert.equal(independentSnapshots.bAfterSwitch, true, "switching to B must preserve its own piano snapshot");
+  assert.equal(independentSnapshots.bAfterEdit, independentSnapshots.beforeB + 1, "B piano edit must update only B");
+  assert.equal(independentSnapshots.aUnchanged, true, "editing B must not mutate A");
+  assert.equal(independentSnapshots.restoredVariant, independentSnapshots.active);
+  await page.locator("#tab-step").click();
+  await page.waitForFunction(() => document.querySelector("#view-step #step-grid-wrap") !== null);
   await page.evaluate(() => { getPianoSampler(); getGuitarSampler(); getElectricGuitarSampler(); getBassSampler(); });
   await page.waitForTimeout(20000);
   const samplerStatus = await page.evaluate(() => ({
