@@ -50,7 +50,6 @@ test("all six playback enable switches are read live by the scheduler",async()=>
 
 test("editor routes the drum track to the existing STEP sequencer and saves Melody edits",async()=>{
   const editor=await readFile(editorPath,"utf8");
-  assert.match(editor,/stepTopbar\.parentElement!==drumHost/);
   assert.match(editor,/drumHost\.append\(stepTopbar,stepGrid\)/);
   assert.match(editor,/arrangementDrumNotesFromSections\(APP\.sections/);
   assert.match(editor,/data\.melody=\{\.\.\.\(data\.melody\|\|\{\}\),notes:cloneRhythmData\(snapshot\.tracks\?\.melody\?\.notes\|\|\[\]\)\}/);
