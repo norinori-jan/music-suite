@@ -42,7 +42,8 @@ test("A/B/C track editing uses canonical independent arrangement snapshots",asyn
 test("all six playback enable switches are read live by the scheduler",async()=>{
   const html=await readFile(htmlPath,"utf8");
   assert.match(html,/if\(document\.getElementById\('drums-enabled'\)\?\.checked!==false\)\{/);
-  for(const id of ["melody","bass","piano","guitar","strings"])assert.ok(html.includes("if(document.getElementById('"+id+"-enabled')"+(id==="strings"?"?.checked!==false){":" ).checked){")),id+" playback gate");
+  for(const id of ["melody","bass","piano","guitar"])assert.ok(html.includes("if(document.getElementById('"+id+"-enabled').checked){"),id+" playback gate");
+  assert.ok(html.includes("if(document.getElementById('strings-enabled')?.checked!==false){"),"strings playback gate");
   assert.match(html,/drumOnlyMixSnapshot=\{[\s\S]*?drums:document\.getElementById\('drums-enabled'\)\?\.checked!==false/);
   assert.match(html,/drumOnlyMixSnapshot\)\{\[\[[\s\S]*?\['drums-enabled','drums'\]/);
 });
