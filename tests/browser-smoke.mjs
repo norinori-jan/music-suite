@@ -137,6 +137,7 @@ try {
   }
 
   await page.locator('#tab-step').click();
+  await page.locator('#drum-advanced-tools > summary').click();
   const playedVariants = [];
   for (const variant of ["A", "B", "C"]) {
     await page.locator("#drum-candidate-" + variant).click();
