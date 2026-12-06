@@ -1000,8 +1000,9 @@ function playDrumCandidateOnly(){
   if(!APP.drumVariants){if(!createDrumCandidates())return false;}
   if(!APP.drumVariants?.[APP.activeDrumVariant]||!isValidArrangementTimeline(APP.drumVariants[APP.activeDrumVariant].sections,APP.bars)){arrangementStatus('選択中のA/B/Cデータが不正です。候補を作り直してください',true);return false;}
   if(APP.playing){stopPlay();return true;}
-  drumOnlyMixSnapshot={melody:document.getElementById('melody-enabled').checked,bass:document.getElementById('bass-enabled').checked,piano:document.getElementById('piano-enabled').checked,guitar:document.getElementById('guitar-enabled').checked,strings:document.getElementById('strings-enabled').checked};
+  drumOnlyMixSnapshot={melody:document.getElementById('melody-enabled').checked,bass:document.getElementById('bass-enabled').checked,piano:document.getElementById('piano-enabled').checked,guitar:document.getElementById('guitar-enabled').checked,strings:document.getElementById('strings-enabled').checked,drums:document.getElementById('drums-enabled')?.checked!==false};
   ['melody-enabled','bass-enabled','piano-enabled','guitar-enabled','strings-enabled'].forEach(id=>{const control=document.getElementById(id);if(control)control.checked=false;});
+  const drumControl=document.getElementById('drums-enabled');if(drumControl)drumControl.checked=true;
   const status=document.getElementById('mix-status');if(status)status.textContent='ドラム単独試聴中 — 停止するとミックス設定を元に戻します';
   togglePlay();
 }
@@ -1973,6 +1974,7 @@ async function togglePlay(){
   const pianoEnabled=document.getElementById('piano-enabled').checked;
   const guitarEnabled=document.getElementById('guitar-enabled').checked;
   const stringsEnabled=document.getElementById('strings-enabled')?.checked!==false;
+  const drumsEnabled=document.getElementById('drums-enabled')?.checked!==false;
   const bassTolerance=0.0001+1/(stepsPerBeat*2);
   APP.playStep=0;
   function tick(audioAt){
@@ -1983,10 +1985,12 @@ async function togglePlay(){
     const drumPattern=activeSection?.pattern||APP.pattern;
     const barNumber=Math.floor(stepIndex/(APP.timeSig*stepsPerBeat))+1;
     const sectionDynamics=getSectionPerformanceDynamics(activeSection,barNumber,chordVariant);
-    ROWS.forEach(row=>{
-      const k=pk(row.id,sectionStep),baseVel=drumPattern[k],effectVel=drumEffectVelocity(row.id,stepIndex,activeSection,sectionStep),vel=effectVel===null?baseVel:effectVel;
-      if(vel)playHit(row.pitch,Math.max(.05,Math.min(1,vel*sectionDynamics.drums)),audioAt,false);
-    });
+    if(drumsEnabled){
+      ROWS.forEach(row=>{
+        const k=pk(row.id,sectionStep),baseVel=drumPattern[k],effectVel=drumEffectVelocity(row.id,stepIndex,activeSection,sectionStep),vel=effectVel===null?baseVel:effectVel;
+        if(vel)playHit(row.pitch,Math.max(.05,Math.min(1,vel*sectionDynamics.drums)),audioAt,false);
+      });
+    }
     // Visual playhead updates at the event's scheduled time, not while
     // queuing future notes inside the look-ahead window.
     const uiDelay=Math.max(0,(audioAt-Tone.now())*1000);
@@ -2085,7 +2089,7 @@ function stopPlay(){
   if(pianoSampler)pianoSampler.releaseAll();
   if(stringsSynth)stringsSynth.releaseAll();
   if(electricGuitarSynth)electricGuitarSynth.releaseAll();
-  if(drumOnlyMixSnapshot){[['melody-enabled','melody'],['bass-enabled','bass'],['piano-enabled','piano'],['guitar-enabled','guitar'],['strings-enabled','strings']].forEach(([id,key])=>{const control=document.getElementById(id);if(control)control.checked=!!drumOnlyMixSnapshot[key];});drumOnlyMixSnapshot=null;const mix=document.getElementById('mix-status');if(mix)mix.textContent='メロディ・ベース・ピアノ・ギター・ドラムを同時に試聴できます';}
+  if(drumOnlyMixSnapshot){[['melody-enabled','melody'],['bass-enabled','bass'],['piano-enabled','piano'],['guitar-enabled','guitar'],['strings-enabled','strings'],['drums-enabled','drums']].forEach(([id,key])=>{const control=document.getElementById(id);if(control)control.checked=!!drumOnlyMixSnapshot[key];});drumOnlyMixSnapshot=null;const mix=document.getElementById('mix-status');if(mix)mix.textContent='メロディ・ベース・ピアノ・ギター・ドラムを同時に試聴できます';}
   const playhead=document.getElementById('arrangement-playhead');if(playhead)playhead.textContent='停止中';
 }
 function PROJ_BPM(){ return parseInt(document.getElementById('bpm-sl').value); }
@@ -3043,5 +3047,6 @@ async function msSyncNow(){var c=msCfg();if(!c)return{ok:false,msg:'同期の設
   catch(e){return{ok:false,msg:String(e&&e.message||e)}}finally{msBusy=false}}
 function msSyncSoon(){if(!msCfg())return;clearTimeout(msTimer);msTimer=setTimeout(function(){msSyncNow().then(function(r){if(typeof msAfterSync==='function')msAfterSync(r)})},1500)}
 </script>
+<script src="instrument-track-editor.js"></script>
 </body>
 </html>
