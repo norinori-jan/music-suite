@@ -171,11 +171,14 @@ try {
       const before = bus.gain.value;
       slider.value = "23";
       slider.dispatchEvent(new Event("input", { bubbles: true }));
-      const after = bus.gain.value;
       const profileGain = ARRANGEMENT_MIX_PROFILES[APP.activeDrumVariant || "A"].gain[id === "drums" ? "drum" : id];
-      slider.value = "70";
-      slider.dispatchEvent(new Event("input", { bubbles: true }));
-      return { id, available: true, before, after, expected: .23 * profileGain };
+      return new Promise(resolve => setTimeout(() => {
+        const after = bus.gain.value;
+        slider.value = "70";
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        resolve({ id, available: true, before, after, expected: .23 * profileGain });
+      }, 180));
+
     });
     return results;
   });
