@@ -68,6 +68,8 @@ function renderTrackNotes(track){
  const notes=notesFor(track).map((note,index)=>({note,index})).sort((a,b)=>(Number(a.note.startBeat)||0)-(Number(b.note.startBeat)||0)||a.index-b.index);
  body.innerHTML=notes.map(({note,index})=>'<tr data-note-index="'+index+'" class="'+(index===selectedIndexes[track]?'selected':'')+'"><td>'+(index+1)+'</td><td>'+esc(Number(note.startBeat||0).toFixed(3))+'</td><td>'+esc(note.pitch??'—')+'</td><td>'+esc(Number(note.durationBeats||0).toFixed(3))+'</td><td>'+esc(note.vel??90)+'</td><td>'+esc(note.instrument||note.voice||note.articulation||'')+'</td></tr>').join('');
  const count=card(track)?.querySelector('[data-note-count]');if(count)count.textContent=notes.length+' notes';
+  const hasSelection=selectedIndexes[track]>=0;
+  ['update','delete'].forEach(action=>{const button=card(track)?.querySelector('[data-action="'+action+'"]');if(button)button.disabled=!hasSelection;});
 }
 function renderTrackCards(){
  if(!editorView)return;
@@ -182,14 +184,15 @@ function addUi(){
    '<label>Duration<input class="inp" data-field="duration" type="number" min="0.0625" step="0.25" value="0.5"></label>'+
    '<label>Velocity<input class="inp" data-field="velocity" type="number" min="1" max="127" value="90"></label>'+
    (track==='guitar'?'<label>Guitar voice<select class="inp" data-field="instrument"><option value="acoustic">Acoustic</option><option value="electric">Electric</option></select></label>':'')+
-   '</div><div class="track-note-actions"><button class="btn" type="button" data-action="add">＋ 音符を追加</button><button class="btn pri" type="button" data-action="update">選択音符を更新</button><button class="btn danger" type="button" data-action="delete">選択音符を削除</button><span data-note-count>0 notes</span></div>'+
-   '<div class="track-note-list"><table><thead><tr><th>#</th><th>Beat</th><th>Pitch</th><th>Length</th><th>Vel</th><th>Voice</th></tr></thead><tbody data-note-rows></tbody></table></div></div>';
+   '</div><details class="track-edit-details"><summary>音符を編集・一覧を見る</summary><div class="track-note-actions"><button class="btn pri" type="button" data-action="add">＋ 音符を追加</button><button class="btn" type="button" data-action="update" disabled>選択音符を更新</button><button class="btn danger" type="button" data-action="delete" disabled>選択音符を削除</button><span data-note-count>0 notes</span></div>'+
+   '<div class="track-note-list"><table><thead><tr><th>#</th><th>Beat</th><th>Pitch</th><th>Length</th><th>Vel</th><th>Voice</th></tr></thead><tbody data-note-rows></tbody></table></div></div></details>';
   return '<section class="track-card" data-track-card="'+track+'"><header class="track-card-head"><div class="track-card-title"><span>'+t.icon+'</span><strong>'+t.label+'</strong><small data-note-count>0 notes</small></div><div class="track-card-controls"><label><input type="checkbox" data-track-enabled checked> ON</label><label>VOL <input type="range" min="0" max="100" value="70" data-track-volume></label><button class="btn" type="button" data-action="audition">▶ 個別試聴</button></div></header>'+editor+'</section>';
  }).join('');
  view.innerHTML='<div class="track-editor-head"><div><div class="lbl">ALL SIX TRACKS · A/B/C SNAPSHOTS</div><strong>6楽器 同時編集</strong><div class="track-editor-description">6つの編集領域を常時表示。各トラックのON/OFF・音量・個別試聴・音符編集は独立しています。</div></div><div class="track-editor-head-controls"><label>候補 <select id="track-editor-variant" class="inp"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></label><button class="btn pri" id="track-editor-fullmix" type="button">▶ 6楽器を同時再生</button></div></div><div id="track-editor-grid">'+cards+'</div>';
  views.insertBefore(view,libView);
  const style=document.createElement('style');style.textContent=
  '#view-tracks{background:var(--bg);min-height:0;height:100%;overflow:auto}'+
+ '.track-edit-details{padding:0 9px 9px}.track-edit-details>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--bd);border-radius:5px;color:var(--acc);font-size:10px;font-weight:700}.track-edit-details>summary::-webkit-details-marker{display:none}.track-edit-details[open]>summary{margin-bottom:8px;background:var(--s2)}.track-edit-details .track-note-controls{padding:4px 0 0}.track-note-actions button:disabled{opacity:.35;cursor:not-allowed}'+
  '.track-editor-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;background:var(--s1);border-bottom:1px solid var(--bd2);flex-wrap:wrap;position:sticky;top:0;z-index:5}'+
  '.track-editor-head strong{font:700 13px Unbounded,sans-serif;color:var(--acc)}.track-editor-description{font-size:9px;color:var(--mu);margin-top:5px}'+
  '.track-editor-head-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:10px}.track-editor-head-controls label{display:flex;align-items:center;gap:5px}'+
@@ -252,6 +255,7 @@ function addUi(){
   return data;
  };
  restoreStepGrid();renderTrackEditor();
+  switchView('tracks');
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addUi,{once:true});else addUi();
 window.MusicSuiteTrackEditor={
