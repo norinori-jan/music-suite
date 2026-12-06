@@ -92,7 +92,12 @@ function renderTrackEditor(){
 function addNote(){
  if(selected==='drums')return;const notes=notesFor().slice(),end=APP.bars*APP.timeSig;
  const start=clamp(Number($('track-note-start')?.value)||0,0,Math.max(0,end-.25));
- const note={id:'track-note-'+Date.now()+'-'+notes.length,pitch:TRACKS[selected].pitch,startBeat:start,durationBeats:.5,vel:90};
+ const pitch=Number($('track-note-pitch')?.value)||TRACKS[selected].pitch;
+ const durationBeats=Math.max(.0625,Number($('track-note-duration')?.value)||.5);
+ const vel=clamp(Number($('track-note-velocity')?.value)||90,1,127);
+ if(!Number.isInteger(pitch)||pitch<0||pitch>127||start+durationBeats>end)throw new Error('音符の位置・音程・長さを確認してください');
+ const note={id:'track-note-'+Date.now()+'-'+notes.length,pitch,startBeat:start,durationBeats,vel};
+ if(selected==='guitar')note.instrument=$('track-note-instrument')?.value||'acoustic';
  notes.push(note);activeSnapshot().tracks[selected]={...(activeSnapshot().tracks[selected]||{}),notes};selectedIndex=notes.length-1;
  setField('track-note-pitch',note.pitch);setField('track-note-start',note.startBeat);setField('track-note-duration',note.durationBeats);setField('track-note-velocity',note.vel);
  persistTrack(selected);selectNote(selectedIndex);
