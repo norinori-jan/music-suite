@@ -181,33 +181,52 @@ try {
     });
     const cell = document.querySelector("#track-editor-drum-host .sc");
     const cellId = cell?.id;
-    const before = cellId ? APP.pattern[cellId.replace(/^sc-/, "").replace(/-(\\d+)$/, ":$1")] || 0 : 0;
+    const before = cellId ? APP.pattern[cellId.replace(/^sc-/, "").replace(/-(\d+)$/, ":$1")] || 0 : 0;
     cell?.click();
-    const after = cellId ? APP.pattern[cellId.replace(/^sc-/, "").replace(/-(\\d+)$/, ":$1")] || 0 : 0;
+    const after = cellId ? APP.pattern[cellId.replace(/^sc-/, "").replace(/-(\d+)$/, ":$1")] || 0 : 0;
     return { results, drumCellChanged: after !== before };
   });
   assert.ok(independentMix.results.every(result => result.globalEnabled === false && result.globalVolume === "41"), "each card ON/OFF and volume must update its own mix controls");
   assert.equal(independentMix.drumCellChanged, true, "drum STEP clicks must edit the active pattern from the integrated card");
-  const snapshotEdit = await page.evaluate(() => {
-    const pianoCard = document.querySelector('[data-track-card="piano"]');
-    const before = APP.arrangements[APP.activeDrumVariant].tracks.piano.notes.length;
-    pianoCard.querySelector('[data-field="pitch"]').value = "64";
-    pianoCard.querySelector('[data-field="start"]').value = "0";
-    pianoCard.querySelector('[data-field="duration"]').value = "1";
-    pianoCard.querySelector('[data-field="velocity"]').value = "92";
-    pianoCard.querySelector('[data-action="add"]').click();
-    const afterAdd = APP.arrangements[APP.activeDrumVariant].tracks.piano.notes.length;
-    pianoCard.querySelector('[data-field="pitch"]').value = "65";
-    pianoCard.querySelector('[data-action="update"]').click();
-    const updatedPitch = APP.arrangements[APP.activeDrumVariant].tracks.piano.notes.at(-1).pitch;
-    pianoCard.querySelector('[data-action="delete"]').click();
-    const afterDelete = APP.arrangements[APP.activeDrumVariant].tracks.piano.notes.length;
-    const variant = APP.activeDrumVariant;
-    return { before, afterAdd, updatedPitch, afterDelete, variant };
+  const noteEditReports = await page.evaluate(() => {
+    const ids = ["melody", "piano", "guitar", "bass", "strings"];
+    return ids.map(id => {
+      const card = document.querySelector('[data-track-card="'+id+'"]');
+      const notes = APP.arrangements[APP.activeDrumVariant].tracks[id].notes;
+      const before = notes.length;
+      card.querySelector('[data-field="pitch"]').value = id === "bass" ? "40" : "64";
+      card.querySelector('[data-field="start"]').value = "0";
+      card.querySelector('[data-field="duration"]').value = "1";
+      card.querySelector('[data-field="velocity"]').value = "92";
+      card.querySelector('[data-action="add"]').click();
+      const afterAdd = APP.arrangements[APP.activeDrumVariant].tracks[id].notes.length;
+      card.querySelector('[data-field="pitch"]').value = id === "bass" ? "41" : "65";
+      card.querySelector('[data-action="update"]').click();
+      const updatedPitch = APP.arrangements[APP.activeDrumVariant].tracks[id].notes.at(-1).pitch;
+      card.querySelector('[data-action="delete"]').click();
+      const afterDelete = APP.arrangements[APP.activeDrumVariant].tracks[id].notes.length;
+      return { id, before, afterAdd, updatedPitch, afterDelete };
+    });
   });
-  assert.equal(snapshotEdit.afterAdd, snapshotEdit.before + 1, "adding a piano note must update the active snapshot");
-  assert.equal(snapshotEdit.updatedPitch, 65, "updating a piano note must change its pitch");
-  assert.equal(snapshotEdit.afterDelete, snapshotEdit.before, "deleting a piano note must remove it from the active snapshot");
+  for (const report of noteEditReports) {
+    assert.equal(report.afterAdd, report.before + 1, report.id + " add must update the active snapshot");
+    assert.equal(report.updatedPitch, report.id === "bass" ? 41 : 65, report.id + " update must change pitch");
+    assert.equal(report.afterDelete, report.before, report.id + " delete must remove the note");
+  }
+  const individualAuditions = await page.evaluate(async () => {
+    const ids = ["melody", "piano", "guitar", "bass", "strings", "drums"];
+    const results = [];
+    for (const id of ids) {
+      try {
+        await MusicSuiteTrackEditor.audition(id);
+        results.push({ id, status: "resolved" });
+      } catch (error) {
+        results.push({ id, status: "rejected", error: error.message });
+      }
+    }
+    return results;
+  });
+  assert.ok(individualAuditions.every(result => result.status === "resolved"), "all six individual audition actions must resolve");
   const independentSnapshots = await page.evaluate(() => {
     const active = APP.activeDrumVariant;
     const beforeA = APP.arrangements.A.tracks.piano.notes.length;
@@ -232,6 +251,19 @@ try {
   assert.equal(independentSnapshots.bAfterEdit, independentSnapshots.beforeB + 1, "B piano edit must update only B");
   assert.equal(independentSnapshots.aUnchanged, true, "editing B must not mutate A");
   assert.equal(independentSnapshots.restoredVariant, independentSnapshots.active);
+  const persistenceRoundTrip = await page.evaluate(() => {
+    const exported = JSON.parse(JSON.stringify(buildExportData()));
+    const before = Object.fromEntries(["A", "B", "C"].map(id => [id,
+      Object.fromEntries(["melody", "piano", "guitar", "bass", "strings", "drums"].map(track => [track, exported.arrangements[id].tracks[track].notes.length]))
+    ]));
+    restoreSongArrangement(exported.arrangement, exported);
+    const after = Object.fromEntries(["A", "B", "C"].map(id => [id,
+      Object.fromEntries(["melody", "piano", "guitar", "bass", "strings", "drums"].map(track => [track, APP.arrangements[id].tracks[track].notes.length]))
+    ]));
+    return { active: APP.activeDrumVariant, expectedActive: exported.activeArrangement, before, after };
+  });
+  assert.equal(persistenceRoundTrip.active, persistenceRoundTrip.expectedActive, "active A/B/C selection must survive project reload");
+  assert.deepEqual(persistenceRoundTrip.after, persistenceRoundTrip.before, "JSON save/reload must preserve every track in all A/B/C snapshots");
   const allSnapshotExport = await page.evaluate(() => {
     const data = buildExportData();
     return {
