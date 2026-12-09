@@ -73,3 +73,33 @@ test("track edits sync export data and preserve all A/B/C snapshots",async()=>{
  assert.ok(editor.includes("data.arrangements=cloneRhythmData(APP.arrangements||{})"));
  assert.ok(editor.includes("visibleTracks:TRACK_IDS.slice()"));
 });
+
+
+test("individual audition can be stopped and cancels pending preview events",async()=>{
+ const editor=await readFile(editorPath,"utf8");
+ assert.ok(editor.includes("let focusedTrack='melody',previewGeneration=0,previewTimers=[]"));
+ assert.ok(editor.includes("function stopPreview(){"));
+ assert.ok(editor.includes("previewTimers.forEach(timer=>clearTimeout(timer))"));
+ assert.ok(editor.includes("previewGeneration++"));
+ assert.ok(editor.includes("data-action=\"stop-audition\""));
+ assert.ok(editor.includes("stopPreview();setStatus('ok','個別試聴を停止しました')"));
+ assert.ok(editor.includes("selectTrack,render:renderTrackEditor,audition,stopPreview"));
+});
+
+test("decoded drum samples and drum synth previews are stopped with global playback",async()=>{
+ const html=await readFile(htmlPath,"utf8");
+ assert.ok(html.includes("activeDrumSampleSources=new Set()"));
+ assert.ok(html.includes("activeDrumSampleSources.add(source)"));
+ assert.ok(html.includes("activeDrumSampleSources.delete(source)"));
+ assert.ok(html.includes("function stopDrumPreviewPlayback(){"));
+ assert.ok(html.includes("activeDrumSampleSources.forEach(source=>{try{source.stop(now)}"));
+ assert.ok(html.includes("window.stopDrumPreviewPlayback=stopDrumPreviewPlayback"));
+ assert.ok(html.includes("stopDrumPreviewPlayback();\n  APP.playing=false"));
+ assert.ok(html.includes("window.MusicSuiteTrackEditor?.stopPreview?.()"));
+});
+
+test("A/B/C selector change is delegated exactly once",async()=>{
+ const editor=await readFile(editorPath,"utf8");
+ assert.equal((editor.match(/track-editor-variant').addEventListener\('change'/g)||[]).length,0);
+ assert.equal((editor.match(/if\(e.target.id==='track-editor-variant'\)changeVariant\(e.target.value\)/g)||[]).length,1);
+});

@@ -1399,7 +1399,7 @@ const DRUM_SAMPLE_ROLES={
   50:{role:'highTom',gain:.58},45:{role:'lowTom',gain:.62}
 };
 const DRUM_SAMPLE_IDS=['kick-01','kick-02','snare-01','snare-02','hat-closed-01','hat-closed-02','hat-open-01','hat-open-02','crash-01','crash-02','ride-01','ride-02','tom-high-01','tom-low-01'];
-let drumSampleBuffers=new Map(),drumSamplesReady=false,drumSamplesLoading=false,drumSampleRoundRobin={},activeSampleOpenHat=null;
+let drumSampleBuffers=new Map(),drumSamplesReady=false,drumSamplesLoading=false,drumSampleRoundRobin={},activeSampleOpenHat=null,activeDrumSampleSources=new Set();
 function drumSampleStatus(message,isError=false){
   const el=document.getElementById('audio-diagnostic-status');
   if(el){el.textContent=message;el.style.color=isError?'#ff7777':'var(--mu)';}
@@ -1470,8 +1470,9 @@ function playDrumSample(pitch,velocity,when){
   source.buffer=buffer;gain.gain.setValueAtTime(config.gain*Math.max(.05,Math.min(1,velocity)),at);
   source.connect(gain);gain.connect(getDrumBus().input||getDrumBus());
   if(pitch===46)activeSampleOpenHat=source;
+  activeDrumSampleSources.add(source);
+  source.onended=()=>{activeDrumSampleSources.delete(source);if(activeSampleOpenHat===source)activeSampleOpenHat=null;try{source.disconnect();gain.disconnect();}catch(e){}};
   source.start(at);
-  source.onended=()=>{if(activeSampleOpenHat===source)activeSampleOpenHat=null;try{source.disconnect();gain.disconnect();}catch(e){}};
   return true;
 }
 async function previewDrumSampleKit(){
@@ -2083,7 +2084,19 @@ async function togglePlay(){
   scheduleAhead();
   playTimer=setInterval(scheduleAhead,25);
 }
+function stopDrumPreviewPlayback(){
+  const context=getRawAudioContext(),now=context?.currentTime||0;
+  activeDrumSampleSources.forEach(source=>{try{source.stop(now);}catch(error){}});
+  activeDrumSampleSources.clear();activeSampleOpenHat=null;
+  [synthKick,synthKickClick,synthSnare,synthSnareBody,synthRim,synthHat,synthOpenHat,synthCrash,synthRide,synthPerc].forEach(node=>{
+    try{if(node?.releaseAll)node.releaseAll();else if(node?.triggerRelease)node.triggerRelease();}catch(error){}
+  });
+}
+window.stopDrumPreviewPlayback=stopDrumPreviewPlayback;
+
 function stopPlay(){
+  try{window.MusicSuiteTrackEditor?.stopPreview?.();}catch(error){console.warn('[beat-lab] preview stop failed',error);}
+  stopDrumPreviewPlayback();
   APP.playing=false;playbackGeneration++;
   clearInterval(playTimer); playTimer=null;
   document.querySelectorAll('#play-btn,#play-btn-ex').forEach(b=>{b.textContent='▶';b.classList.remove('active')});

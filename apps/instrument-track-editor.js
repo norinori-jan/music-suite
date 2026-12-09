@@ -11,7 +11,7 @@ const TRACKS={
 };
 const TRACK_IDS=Object.keys(TRACKS);
 const selectedIndexes={melody:-1,piano:-1,guitar:-1,bass:-1,strings:-1,drums:-1};
-let focusedTrack='melody',previewGeneration=0,stepTopbar=null,stepGrid=null,stepView=null,drumHost=null,editorView=null;
+let focusedTrack='melody',previewGeneration=0,previewTimers=[],stepTopbar=null,stepGrid=null,stepView=null,drumHost=null,editorView=null;
 const $=id=>document.getElementById(id);
 const variant=()=>['A','B','C'].includes(APP.activeDrumVariant)?APP.activeDrumVariant:'A';
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
@@ -127,26 +127,56 @@ function groupChordNotes(notes){
  item.pitches.push(Number(n.pitch));item.velocity=Math.max(item.velocity,(Number(n.vel)||90)/127);map.set(key,item);});
  return [...map.values()].sort((a,b)=>a.startBeat-b.startBeat);
 }
+function releasePreviewVoices(){
+ const nodes=[melodySynth,melodySampler,bassSynth,bassSampler,guitarSynth,guitarSampler,electricGuitarSampler,bassSubSynth,bassAttackSynth,pianoSynth,pianoSampler,stringsSynth,electricGuitarSynth];
+ nodes.forEach(node=>{try{if(node?.releaseAll)node.releaseAll();else if(node?.triggerRelease)node.triggerRelease();}catch(error){}});
+ try{window.stopDrumPreviewPlayback?.();}catch(error){}
+}
+function stopPreview(){
+ previewGeneration++;
+ previewTimers.forEach(timer=>clearTimeout(timer));
+ previewTimers.length=0;
+ releasePreviewVoices();
+}
+function schedulePreviewEvent(token,delayMs,callback){
+ const timer=setTimeout(()=>{
+  if(token!==previewGeneration)return;
+  try{callback(Tone.now()+.025);}
+  catch(error){setStatus('err','個別試聴エラー: '+error.message);}
+ },Math.max(0,delayMs));
+ previewTimers.push(timer);
+}
 async function audition(track){
  if(!TRACKS[track])return;
- const token=++previewGeneration;
+ stopPreview();
+ const token=previewGeneration;
  try{await Tone.start();}catch(error){setStatus('err','音声を開始できません: '+error.message);return;}
- const bpm=PROJ_BPM(),beatSeconds=60/bpm,firstAt=Tone.now()+.08,notes=notesFor(track);
+ if(token!==previewGeneration)return;
+ const bpm=PROJ_BPM(),beatSeconds=60/bpm,notes=notesFor(track);
  if(!notes.length){setStatus('err',TRACKS[track].label+'に試聴できる音符がありません');return;}
  setStatus('gen',TRACKS[track].label+'を個別試聴中…');
  try{
-  if(track==='drums')notes.forEach(n=>playHit(Number(n.pitch),clamp((Number(n.vel)||90)/127,.08,1),firstAt+Number(n.startBeat)*beatSeconds,false));
-  else if(track==='piano'||track==='guitar')groupChordNotes(notes).forEach(event=>{const at=firstAt+event.startBeat*beatSeconds;if(track==='piano')playPianoEvent({...event,durationSeconds:Math.max(.08,event.durationBeats*beatSeconds),velocity:Math.max(.05,event.velocity)},at);else playGuitarEvent({...event,velocity:Math.max(.05,event.velocity)},at,bpm);});
-  else notes.forEach(n=>{
-   const pitch=Number(n.pitch);if(!Number.isInteger(pitch))return;
-   const at=firstAt+Number(n.startBeat)*beatSeconds,duration=Math.max(.06,Number(n.durationBeats||.5)*beatSeconds),velocity=clamp((Number(n.vel)||90)/127,.035,1);
-   if(track==='bass')playBassNote({pitch,velocity},duration,at,null,variant());
-   else if(track==='strings')getStringsSynth().triggerAttackRelease(Tone.Frequency(pitch,'midi').toNote(),duration,at,Math.min(.72,velocity));
-   else if(melodySamplerReady&&melodySampler)melodySampler.triggerAttackRelease(Tone.Frequency(pitch,'midi').toNote(),duration,at,velocity);
-   else getMelodySynth().triggerAttackRelease(Tone.Frequency(pitch,'midi').toNote(),duration,at,velocity);
-  });
+  if(track==='drums'){
+   notes.forEach(n=>schedulePreviewEvent(token,Math.max(0,Number(n.startBeat)||0)*beatSeconds*1000,at=>playHit(Number(n.pitch),clamp((Number(n.vel)||90)/127,.08,1),at,false)));
+  }else if(track==='piano'||track==='guitar'){
+   groupChordNotes(notes).forEach(event=>schedulePreviewEvent(token,Math.max(0,event.startBeat)*beatSeconds*1000,at=>{
+    if(track==='piano')playPianoEvent({...event,durationSeconds:Math.max(.08,event.durationBeats*beatSeconds),velocity:Math.max(.05,event.velocity)},at);
+    else playGuitarEvent({...event,velocity:Math.max(.05,event.velocity)},at,bpm);
+   }));
+  }else{
+   notes.forEach(n=>schedulePreviewEvent(token,Math.max(0,Number(n.startBeat)||0)*beatSeconds*1000,at=>{
+    const pitch=Number(n.pitch);if(!Number.isInteger(pitch))return;
+    const duration=Math.max(.06,Number(n.durationBeats||.5)*beatSeconds),velocity=clamp((Number(n.vel)||90)/127,.035,1);
+    if(track==='bass')playBassNote({pitch,velocity},duration,at,null,variant());
+    else if(track==='strings')getStringsSynth().triggerAttackRelease(Tone.Frequency(pitch,'midi').toNote(),duration,at,Math.min(.72,velocity));
+    else if(melodySamplerReady&&melodySampler)melodySampler.triggerAttackRelease(Tone.Frequency(pitch,'midi').toNote(),duration,at,velocity);
+    else getMelodySynth().triggerAttackRelease(Tone.Frequency(pitch,'midi').toNote(),duration,at,velocity);
+   }));
+  }
   const last=Math.max(...notes.map(n=>(Number(n.startBeat)||0)+(Number(n.durationBeats)||.25)));
-  setTimeout(()=>{if(token===previewGeneration)setStatus('ok',TRACKS[track].label+'個別試聴が終了しました');},Math.max(500,(last+.5)*beatSeconds*1000));
+  schedulePreviewEvent(token,Math.max(500,(last+.5)*beatSeconds*1000),()=>{
+   if(token===previewGeneration)setStatus('ok',TRACKS[track].label+'個別試聴が終了しました');
+  });
  }catch(error){setStatus('err',TRACKS[track].label+'試聴エラー: '+error.message);}
 }
 function setTrackEnabled(track,value){
@@ -190,7 +220,7 @@ function addUi(){
    (track==='guitar'?'<label>Guitar voice<select class="inp" data-field="instrument"><option value="acoustic">Acoustic</option><option value="electric">Electric</option></select></label>':'')+
    '</div><div class="track-note-actions"><button class="btn pri" type="button" data-action="add">＋ 音符を追加</button><button class="btn" type="button" data-action="update" disabled>選択音符を更新</button><button class="btn danger" type="button" data-action="delete" disabled>選択音符を削除</button><span data-note-count>0 notes</span></div>'+
    '<div class="track-note-list"><table><thead><tr><th>#</th><th>Beat</th><th>Pitch</th><th>Length</th><th>Vel</th><th>Voice</th></tr></thead><tbody data-note-rows></tbody></table></div></div></details>';
-  return '<section class="track-card" data-track-card="'+track+'"><header class="track-card-head"><div class="track-card-title"><span>'+t.icon+'</span><strong>'+t.label+'</strong><small data-note-count>0 notes</small></div><div class="track-card-controls"><label><input type="checkbox" data-track-enabled checked> ON</label><label>VOL <input type="range" min="0" max="100" value="70" data-track-volume></label><button class="btn" type="button" data-action="audition">▶ 個別試聴</button></div></header>'+editor+'</section>';
+  return '<section class="track-card" data-track-card="'+track+'"><header class="track-card-head"><div class="track-card-title"><span>'+t.icon+'</span><strong>'+t.label+'</strong><small data-note-count>0 notes</small></div><div class="track-card-controls"><label><input type="checkbox" data-track-enabled checked> ON</label><label>VOL <input type="range" min="0" max="100" value="70" data-track-volume></label><button class="btn" type="button" data-action="audition">▶ 個別試聴</button><button class="btn" type="button" data-action="stop-audition">■ 停止</button></div></header>'+editor+'</section>';
  }).join('');
  view.innerHTML='<div class="track-editor-head"><div><div class="lbl">ALL SIX TRACKS · A/B/C SNAPSHOTS</div><strong>6楽器 同時編集</strong><div class="track-editor-description">6つの編集領域を常時表示。各トラックのON/OFF・音量・個別試聴・音符編集は独立しています。</div></div><div class="track-editor-head-controls"><label>候補 <select id="track-editor-variant" class="inp"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></label><button class="btn pri" id="track-editor-fullmix" type="button">▶ 6楽器を同時再生</button></div></div><div id="track-editor-grid">'+cards+'</div>';
  views.insertBefore(view,libView);
@@ -225,12 +255,12 @@ function addUi(){
   stepView.insertBefore(audioTools,stepView.firstChild);
   stepTopbar=stepView?.querySelector('.step-topbar');stepGrid=$('step-grid-wrap');drumHost=$('track-editor-drum-host');
  ensureDrumToggle();
- $('track-editor-variant').addEventListener('change',e=>changeVariant(e.target.value));
  $('track-editor-fullmix').addEventListener('click',()=>togglePlay());
  view.addEventListener('click',e=>{
   const action=e.target.closest('[data-action]');
   if(action){const c=action.closest('[data-track-card]'),track=c?.dataset.trackCard;if(!track)return;
    if(action.dataset.action==='audition')audition(track);
+   else if(action.dataset.action==='stop-audition'){stopPreview();setStatus('ok','個別試聴を停止しました');}
    else if(action.dataset.action==='add')withError(()=>addNote(track));
    else if(action.dataset.action==='update')withError(()=>updateNote(track));
    else if(action.dataset.action==='delete')withError(()=>deleteNote(track));
@@ -272,7 +302,7 @@ function addUi(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addUi,{once:true});else addUi();
 window.MusicSuiteTrackEditor={
- selectTrack,render:renderTrackEditor,audition,
+ selectTrack,render:renderTrackEditor,audition,stopPreview,
  getState:()=>({focusedTrack,variant:variant(),visibleTracks:TRACK_IDS.slice(),counts:Object.fromEntries(TRACK_IDS.map(k=>[k,notesFor(k).length]))})
 };
 })();
