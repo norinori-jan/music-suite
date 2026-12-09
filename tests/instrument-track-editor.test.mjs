@@ -92,7 +92,7 @@ test("decoded drum samples and drum synth previews are stopped with global playb
  assert.ok(html.includes("activeDrumSampleSources.add(source)"));
  assert.ok(html.includes("activeDrumSampleSources.delete(source)"));
  assert.ok(html.includes("function stopDrumPreviewPlayback(){"));
- assert.ok(html.includes("activeDrumSampleSources.forEach(source=>{try{source.stop(now)}"));
+ assert.ok(html.includes("activeDrumSampleSources.forEach(source=>{try{source.stop(now);}"));
  assert.ok(html.includes("window.stopDrumPreviewPlayback=stopDrumPreviewPlayback"));
  assert.ok(html.includes("stopDrumPreviewPlayback();\n  APP.playing=false"));
  assert.ok(html.includes("window.MusicSuiteTrackEditor?.stopPreview?.()"));
