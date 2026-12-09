@@ -100,6 +100,6 @@ test("decoded drum samples and drum synth previews are stopped with global playb
 
 test("A/B/C selector change is delegated exactly once",async()=>{
  const editor=await readFile(editorPath,"utf8");
- assert.equal((editor.match(/track-editor-variant').addEventListener\('change'/g)||[]).length,0);
- assert.equal((editor.match(/if\(e.target.id==='track-editor-variant'\)changeVariant\(e.target.value\)/g)||[]).length,1);
+ assert.equal(editor.split("$"+"('track-editor-variant').addEventListener").length-1,0);
+ assert.equal(editor.split("if(e.target.id==='track-editor-variant')changeVariant(e.target.value)").length-1,1);
 });
