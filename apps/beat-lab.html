@@ -1453,6 +1453,7 @@ async function loadDrumSampleKit(){
     drumSamplesLoading=false;if(button)button.disabled=false;
   }
 }
+// Open and closed hats share a choke group for normal arrangement playback.
 function playDrumSample(pitch,velocity,when){
   const config=DRUM_SAMPLE_ROLES[pitch];
   if(!drumSamplesReady||!config)return false;
