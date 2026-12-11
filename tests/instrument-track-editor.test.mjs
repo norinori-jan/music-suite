@@ -110,12 +110,12 @@ test("private preview voices and isolated drum sample state",async()=>{
  const release=editor.slice(editor.indexOf("function releasePreviewVoices(){"),editor.indexOf("function stopPreview(){"));
  assert.ok(editor.includes("function createPreviewAudioSession(track){"));
  assert.ok(!/melodySynth|melodySampler|bassSynth|bassSampler|guitarSynth|guitarSampler|pianoSynth|pianoSampler|stringsSynth|electricGuitarSynth/.test(release));
- assert.ok(release.includes("window.stopDrumPreviewPlayback?.(session)"));
+ assert.ok(release.includes("window.stopInstrumentPreviewPlayback?.(session)"));
  assert.ok(editor.includes("try{stopPreview();if(typeof selectDrumCandidate==='function')"));
  assert.ok(html.includes("function playDrumSample(pitch,velocity,when,previewSession=null)"));
  assert.ok(html.includes("const sources=previewSession?.sampleSources||activeDrumSampleSources"));
  assert.ok(html.includes("const activeOpenHat=previewSession?previewSession.openHat:activeSampleOpenHat"));
- assert.ok(html.includes("function stopDrumPreviewPlayback(previewSession=null)"));
+ assert.ok(html.includes("function stopInstrumentPreviewPlayback(previewSession)"));
 });
 
 test("runtime: preview stop releases private voice, not shared playback synth",async()=>{
