@@ -1453,25 +1453,34 @@ async function loadDrumSampleKit(){
     drumSamplesLoading=false;if(button)button.disabled=false;
   }
 }
-function playDrumSample(pitch,velocity,when){
+function playDrumSample(pitch,velocity,when,previewSession=null){
   const config=DRUM_SAMPLE_ROLES[pitch];
   if(!drumSamplesReady||!config)return false;
   const candidates=DRUM_SAMPLE_IDS.filter(id=>id.startsWith(config.role==='closedHat'?'hat-closed':config.role==='openHat'?'hat-open':config.role==='highTom'?'tom-high':config.role==='lowTom'?'tom-low':config.role));
   const available=candidates.filter(id=>drumSampleBuffers.has(id));
   if(!available.length)return false;
-  const index=drumSampleRoundRobin[config.role]||0;
-  const id=available[index%available.length];drumSampleRoundRobin[config.role]=(index+1)%available.length;
+  const roundRobin=previewSession?(previewSession.sampleRoundRobin||(previewSession.sampleRoundRobin={})):drumSampleRoundRobin;
+  const index=roundRobin[config.role]||0;
+  const id=available[index%available.length];roundRobin[config.role]=(index+1)%available.length;
   const context=getRawAudioContext(),buffer=drumSampleBuffers.get(id);
   if(!context||!buffer)return false;
   const source=context.createBufferSource(),gain=context.createGain(),at=when??context.currentTime;
-  // Open and closed hats share a choke group, as on an acoustic kit.
-  if(pitch===42&&activeSampleOpenHat){try{activeSampleOpenHat.stop(at);}catch(e){}activeSampleOpenHat=null;}
-  if(pitch===46&&activeSampleOpenHat){try{activeSampleOpenHat.stop(at);}catch(e){}activeSampleOpenHat=null;}
+  const sources=previewSession?.sampleSources||activeDrumSampleSources;
+  const activeOpenHat=previewSession?previewSession.openHat:activeSampleOpenHat;
+  if((pitch===42||pitch===46)&&activeOpenHat){
+    try{activeOpenHat.stop(at);}catch(e){}
+    if(previewSession)previewSession.openHat=null;else activeSampleOpenHat=null;
+  }
   source.buffer=buffer;gain.gain.setValueAtTime(config.gain*Math.max(.05,Math.min(1,velocity)),at);
   source.connect(gain);gain.connect(getDrumBus().input||getDrumBus());
-  if(pitch===46)activeSampleOpenHat=source;
-  activeDrumSampleSources.add(source);
-  source.onended=()=>{activeDrumSampleSources.delete(source);if(activeSampleOpenHat===source)activeSampleOpenHat=null;try{source.disconnect();gain.disconnect();}catch(e){}};
+  if(pitch===46){if(previewSession)previewSession.openHat=source;else activeSampleOpenHat=source;}
+  sources.add(source);
+  source.onended=()=>{
+    sources.delete(source);
+    if(previewSession){if(previewSession.openHat===source)previewSession.openHat=null;}
+    else if(activeSampleOpenHat===source)activeSampleOpenHat=null;
+    try{source.disconnect();gain.disconnect();}catch(e){}
+  };
   source.start(at);
   return true;
 }
@@ -1483,21 +1492,20 @@ async function previewDrumSampleKit(){
   drumSampleStatus('CC0実ドラムキット試聴中: キック → ハイハット → スネア → オープンハット → タム → クラッシュ → ライド');
   return true;
 }
-function playHit(pitch, vel=1, when, ensureAudio=true){
-  // Direct cell audition starts audio; sequencer playback already started it once.
+function playHit(pitch, vel=1, when, ensureAudio=true, previewSession=null){
   if(ensureAudio){try{Tone.start();}catch(e){}}
   const safeVel=Math.max(.05,Math.min(1,Number(vel)||.05)),at=Number.isFinite(when)?when:undefined;
-  // Use decoded CC0 acoustic one-shots when available; preserve synth fallback otherwise.
-  if(playDrumSample(pitch,safeVel,at))return;
-  if(pitch===36){getKick().triggerAttackRelease('C1','8n',at,safeVel);getKickClick().triggerAttackRelease('32n',at,safeVel*.72);}
-  else if(pitch===38){getSnare().triggerAttackRelease('16n',at,safeVel);getSnareBody().triggerAttackRelease('D2','16n',at,safeVel*.58);}
-  else if(pitch===39)getRim().triggerAttackRelease('D5','32n',at,safeVel);
-  else if(pitch===42)getClosedHat().triggerAttackRelease('32n',at,safeVel);
-  else if(pitch===46)getOpenHat().triggerAttackRelease('8n',at,safeVel);
-  else if(pitch===49)getCrash().triggerAttackRelease('2n',at,safeVel);
-  else if(pitch===51)getRide().triggerAttackRelease('8n',at,safeVel);
-  else if(pitch===50||pitch===45){const note=pitch===50?'C3':'G2';getPerc().triggerAttackRelease(note,'8n',at,safeVel);}
-  else getPerc().triggerAttackRelease(pitch>50?'C2':'G1','16n',at,safeVel);
+  if(playDrumSample(pitch,safeVel,at,previewSession))return;
+  const d=previewSession?.drumSynths;
+  if(pitch===36){(d?.kick||getKick()).triggerAttackRelease('C1','8n',at,safeVel);(d?.kickClick||getKickClick()).triggerAttackRelease('32n',at,safeVel*.72);}
+  else if(pitch===38){(d?.snare||getSnare()).triggerAttackRelease('16n',at,safeVel);(d?.snareBody||getSnareBody()).triggerAttackRelease('D2','16n',at,safeVel*.58);}
+  else if(pitch===39)(d?.rim||getRim()).triggerAttackRelease('D5','32n',at,safeVel);
+  else if(pitch===42)(d?.closedHat||getClosedHat()).triggerAttackRelease('32n',at,safeVel);
+  else if(pitch===46)(d?.openHat||getOpenHat()).triggerAttackRelease('8n',at,safeVel);
+  else if(pitch===49)(d?.crash||getCrash()).triggerAttackRelease('2n',at,safeVel);
+  else if(pitch===51)(d?.ride||getRide()).triggerAttackRelease('8n',at,safeVel);
+  else if(pitch===50||pitch===45){const note=pitch===50?'C3':'G2';(d?.perc||getPerc()).triggerAttackRelease(note,'8n',at,safeVel);}
+  else (d?.perc||getPerc()).triggerAttackRelease(pitch>50?'C2':'G1','16n',at,safeVel);
 }
 
 let playTimer=null,nextStepTime=0,playbackGeneration=0;
@@ -2084,9 +2092,15 @@ async function togglePlay(){
   scheduleAhead();
   playTimer=setInterval(scheduleAhead,25);
 }
-function stopDrumPreviewPlayback(){
+function stopDrumPreviewPlayback(previewSession=null){
   const context=getRawAudioContext(),now=context?.currentTime||0;
-  activeDrumSampleSources.forEach(source=>{try{source.stop(now);}catch(error){}});
+  if(previewSession){
+    previewSession.sampleSources?.forEach(source=>{try{source.stop(now);}catch(error){}});
+    previewSession.sampleSources?.clear();
+    previewSession.openHat=null;
+    return;
+  }
+  activeDrumSampleSources.forEach(source=>{try{source.stop(now);}});
   activeDrumSampleSources.clear();activeSampleOpenHat=null;
   [synthKick,synthKickClick,synthSnare,synthSnareBody,synthRim,synthHat,synthOpenHat,synthCrash,synthRide,synthPerc].forEach(node=>{
     try{if(node?.releaseAll)node.releaseAll();else if(node?.triggerRelease)node.triggerRelease();}catch(error){}
