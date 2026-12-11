@@ -160,7 +160,7 @@ function createPreviewAudioSession(track){
 }
 function releasePreviewVoices(){
  const session=previewAudioSession;previewAudioSession=null;if(!session)return;
- try{window.stopDrumPreviewPlayback?.(session);}catch(error){}
+ try{window.stopInstrumentPreviewPlayback?.(session);}catch(error){}
  session.nodes.forEach(node=>{try{node.releaseAll?.();}catch(error){}try{node.dispose?.();}catch(error){}});
 }
 function stopPreview(){
@@ -187,7 +187,7 @@ async function audition(track){
  try{
   const session=createPreviewAudioSession(track);previewAudioSession=session;
   if(track==='drums'){
-   notes.forEach(n=>schedulePreviewEvent(token,Math.max(0,Number(n.startBeat)||0)*beatSeconds*1000,at=>playHit(Number(n.pitch),clamp((Number(n.vel)||90)/127,.08,1),at,false,session)));
+   notes.forEach(n=>schedulePreviewEvent(token,Math.max(0,Number(n.startBeat)||0)*beatSeconds*1000,at=>playPreviewHit(Number(n.pitch),clamp((Number(n.vel)||90)/127,.08,1),at,session)));
   }else if(track==='piano'||track==='guitar'){
    groupChordNotes(notes).forEach(event=>schedulePreviewEvent(token,Math.max(0,event.startBeat)*beatSeconds*1000,at=>{
     const pitches=event.pitches.map(p=>Tone.Frequency(p,'midi').toNote()),velocity=Math.max(.05,event.velocity);
