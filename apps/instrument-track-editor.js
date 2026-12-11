@@ -11,7 +11,7 @@ const TRACKS={
 };
 const TRACK_IDS=Object.keys(TRACKS);
 const selectedIndexes={melody:-1,piano:-1,guitar:-1,bass:-1,strings:-1,drums:-1};
-let focusedTrack='melody',previewGeneration=0,previewTimers=[],stepTopbar=null,stepGrid=null,stepView=null,drumHost=null,editorView=null;
+let focusedTrack='melody',previewGeneration=0,previewTimers=[],previewAudioSession=null,stepTopbar=null,stepGrid=null,stepView=null,drumHost=null,editorView=null;
 const $=id=>document.getElementById(id);
 const variant=()=>['A','B','C'].includes(APP.activeDrumVariant)?APP.activeDrumVariant:'A';
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
@@ -127,57 +127,88 @@ function groupChordNotes(notes){
  item.pitches.push(Number(n.pitch));item.velocity=Math.max(item.velocity,(Number(n.vel)||90)/127);map.set(key,item);});
  return [...map.values()].sort((a,b)=>a.startBeat-b.startBeat);
 }
+function createPreviewAudioSession(track){
+ const session={track,nodes:[],sampleSources:new Set(),sampleRoundRobin:{},openHat:null,drumSynths:null,voices:{}};
+ const attach=(node,bus,volume)=>{node.connect(bus);if(node.volume)node.volume.value=volume;session.nodes.push(node);return node;};
+ const poly=(options,bus,volume)=>attach(new Tone.PolySynth(Tone.Synth,options),bus,volume);
+ const single=(Ctor,options,bus,volume)=>attach(new Ctor(options),bus,volume);
+ if(track==='melody')session.voices.melody=poly({oscillator:{type:'triangle'},envelope:{attack:.015,decay:.12,sustain:.55,release:.22}},getMelodyBus(),-4);
+ else if(track==='piano')session.voices.piano=poly({oscillator:{type:'triangle8'},envelope:{attack:.006,decay:.34,sustain:.12,release:.78}},getPianoBus(),-9);
+ else if(track==='guitar'){
+  session.voices.guitarAcoustic=poly({oscillator:{type:'triangle'},envelope:{attack:.003,decay:.34,sustain:0,release:.12}},getGuitarBus(),-11);
+  session.voices.guitarElectric=poly({oscillator:{type:'fatsawtooth',count:3,spread:7},envelope:{attack:.004,decay:.2,sustain:.2,release:.22}},getGuitarBus(),-18);
+ }else if(track==='bass'){
+  session.voices.bassBody=poly({oscillator:{type:'fatsawtooth',count:2,spread:8},envelope:{attack:.006,decay:.16,sustain:.58,release:.12}},getBassBus(),-10);
+  session.voices.bassSub=poly({oscillator:{type:'sine'},envelope:{attack:.012,decay:.2,sustain:.72,release:.16}},getBassBus(),-13);
+  session.voices.bassAttack=poly({oscillator:{type:'triangle'},envelope:{attack:.001,decay:.032,sustain:0,release:.018}},getBassBus(),-19);
+ }else if(track==='strings')session.voices.strings=poly({oscillator:{type:'sawtooth'},envelope:{attack:.24,decay:.38,sustain:.72,release:1.65}},getStringsBus(),-17);
+ else if(track==='drums'){
+  const bus=getDrumBus(),d={};
+  d.kick=single(Tone.MembraneSynth,{pitchDecay:.055,octaves:6.5,envelope:{attack:.001,decay:.28,sustain:0,release:.11}},bus,-4);
+  d.kickClick=single(Tone.NoiseSynth,{noise:{type:'white'},envelope:{attack:.001,decay:.018,sustain:0,release:.008}},bus,-27);
+  d.snare=single(Tone.NoiseSynth,{noise:{type:'white'},envelope:{attack:.001,decay:.17,sustain:0,release:.032}},bus,-10);
+  d.snareBody=single(Tone.MembraneSynth,{pitchDecay:.018,octaves:2.2,envelope:{attack:.001,decay:.12,sustain:0,release:.025}},bus,-13);
+  d.rim=single(Tone.Synth,{oscillator:{type:'triangle'},envelope:{attack:.001,decay:.045,sustain:0,release:.012}},bus,-13);
+  d.closedHat=single(Tone.NoiseSynth,{noise:{type:'white'},envelope:{attack:.001,decay:.038,sustain:0,release:.012}},bus,-21);
+  d.openHat=single(Tone.MetalSynth,{frequency:330,envelope:{attack:.001,decay:.48,release:.08},harmonicity:5.1,modulationIndex:24,resonance:3600,octaves:1.2},bus,-20);
+  d.crash=single(Tone.MetalSynth,{frequency:220,envelope:{attack:.001,decay:1.65,release:.18},harmonicity:3.5,modulationIndex:48,resonance:2600,octaves:2.2},bus,-20);
+  d.ride=single(Tone.MetalSynth,{frequency:520,envelope:{attack:.002,decay:.34,release:.07},harmonicity:7.2,modulationIndex:18,resonance:5200,octaves:1.1},bus,-23);
+  d.perc=single(Tone.MembraneSynth,{pitchDecay:.02,octaves:3,envelope:{attack:.001,decay:.1,sustain:0,release:.05}},bus,-10);
+  session.drumSynths=d;
+ }
+ return session;
+}
 function releasePreviewVoices(){
- const nodes=[melodySynth,melodySampler,bassSynth,bassSampler,guitarSynth,guitarSampler,electricGuitarSampler,bassSubSynth,bassAttackSynth,pianoSynth,pianoSampler,stringsSynth,electricGuitarSynth];
- nodes.forEach(node=>{try{if(node?.releaseAll)node.releaseAll();else if(node?.triggerRelease)node.triggerRelease();}catch(error){}});
- try{window.stopDrumPreviewPlayback?.();}catch(error){}
+ const session=previewAudioSession;previewAudioSession=null;if(!session)return;
+ try{window.stopDrumPreviewPlayback?.(session);}catch(error){}
+ session.nodes.forEach(node=>{try{node.releaseAll?.();}catch(error){}try{node.dispose?.();}catch(error){}});
 }
 function stopPreview(){
  previewGeneration++;
- previewTimers.forEach(timer=>clearTimeout(timer));
- previewTimers.length=0;
+ previewTimers.forEach(timer=>clearTimeout(timer));previewTimers.length=0;
  releasePreviewVoices();
 }
 function schedulePreviewEvent(token,delayMs,callback){
  const timer=setTimeout(()=>{
+  const index=previewTimers.indexOf(timer);if(index>=0)previewTimers.splice(index,1);
   if(token!==previewGeneration)return;
-  try{callback(Tone.now()+.025);}
-  catch(error){setStatus('err','個別試聴エラー: '+error.message);}
+  try{callback(Tone.now()+.025);}catch(error){setStatus('err','個別試聴エラー: '+error.message);}
  },Math.max(0,delayMs));
  previewTimers.push(timer);
 }
 async function audition(track){
  if(!TRACKS[track])return;
- stopPreview();
- const token=previewGeneration;
+ stopPreview();const token=previewGeneration;
  try{await Tone.start();}catch(error){setStatus('err','音声を開始できません: '+error.message);return;}
  if(token!==previewGeneration)return;
  const bpm=PROJ_BPM(),beatSeconds=60/bpm,notes=notesFor(track);
  if(!notes.length){setStatus('err',TRACKS[track].label+'に試聴できる音符がありません');return;}
  setStatus('gen',TRACKS[track].label+'を個別試聴中…');
  try{
+  const session=createPreviewAudioSession(track);previewAudioSession=session;
   if(track==='drums'){
-   notes.forEach(n=>schedulePreviewEvent(token,Math.max(0,Number(n.startBeat)||0)*beatSeconds*1000,at=>playHit(Number(n.pitch),clamp((Number(n.vel)||90)/127,.08,1),at,false)));
+   notes.forEach(n=>schedulePreviewEvent(token,Math.max(0,Number(n.startBeat)||0)*beatSeconds*1000,at=>playHit(Number(n.pitch),clamp((Number(n.vel)||90)/127,.08,1),at,false,session)));
   }else if(track==='piano'||track==='guitar'){
    groupChordNotes(notes).forEach(event=>schedulePreviewEvent(token,Math.max(0,event.startBeat)*beatSeconds*1000,at=>{
-    if(track==='piano')playPianoEvent({...event,durationSeconds:Math.max(.08,event.durationBeats*beatSeconds),velocity:Math.max(.05,event.velocity)},at);
-    else playGuitarEvent({...event,velocity:Math.max(.05,event.velocity)},at,bpm);
+    const pitches=event.pitches.map(p=>Tone.Frequency(p,'midi').toNote()),velocity=Math.max(.05,event.velocity);
+    if(track==='piano')session.voices.piano.triggerAttackRelease(pitches,Math.max(.08,event.durationBeats*beatSeconds),at,velocity);
+    else (event.instrument==='electric'?session.voices.guitarElectric:session.voices.guitarAcoustic).triggerAttackRelease(pitches,Math.max(.09,event.durationBeats*beatSeconds*.82),at,velocity);
    }));
-  }else{
-   notes.forEach(n=>schedulePreviewEvent(token,Math.max(0,Number(n.startBeat)||0)*beatSeconds*1000,at=>{
-    const pitch=Number(n.pitch);if(!Number.isInteger(pitch))return;
-    const duration=Math.max(.06,Number(n.durationBeats||.5)*beatSeconds),velocity=clamp((Number(n.vel)||90)/127,.035,1);
-    if(track==='bass')playBassNote({pitch,velocity},duration,at,null,variant());
-    else if(track==='strings')getStringsSynth().triggerAttackRelease(Tone.Frequency(pitch,'midi').toNote(),duration,at,Math.min(.72,velocity));
-    else if(melodySamplerReady&&melodySampler)melodySampler.triggerAttackRelease(Tone.Frequency(pitch,'midi').toNote(),duration,at,velocity);
-    else getMelodySynth().triggerAttackRelease(Tone.Frequency(pitch,'midi').toNote(),duration,at,velocity);
-   }));
-  }
+  }else notes.forEach(n=>schedulePreviewEvent(token,Math.max(0,Number(n.startBeat)||0)*beatSeconds*1000,at=>{
+   const pitch=Number(n.pitch);if(!Number.isInteger(pitch))return;
+   const duration=Math.max(.06,Number(n.durationBeats||.5)*beatSeconds),velocity=clamp((Number(n.vel)||90)/127,.035,1),frequency=Tone.Frequency(pitch,'midi').toNote();
+   if(track==='bass'){
+    session.voices.bassBody.triggerAttackRelease(frequency,duration,at,velocity);
+    session.voices.bassSub.triggerAttackRelease(frequency,duration,at,velocity*.72);
+    if(velocity>=.48)session.voices.bassAttack.triggerAttackRelease(Tone.Frequency(pitch+12,'midi').toNote(),'32n',at,Math.min(.55,velocity*.42));
+   }else if(track==='strings')session.voices.strings.triggerAttackRelease(frequency,duration,at,Math.min(.72,velocity));
+   else session.voices.melody.triggerAttackRelease(frequency,duration,at,velocity);
+  }));
   const last=Math.max(...notes.map(n=>(Number(n.startBeat)||0)+(Number(n.durationBeats)||.25)));
   schedulePreviewEvent(token,Math.max(500,(last+.5)*beatSeconds*1000),()=>{
-   if(token===previewGeneration)setStatus('ok',TRACKS[track].label+'個別試聴が終了しました');
+   if(token===previewGeneration){setStatus('ok',TRACKS[track].label+'個別試聴が終了しました');stopPreview();}
   });
- }catch(error){setStatus('err',TRACKS[track].label+'試聴エラー: '+error.message);}
+ }catch(error){stopPreview();setStatus('err',TRACKS[track].label+'試聴エラー: '+error.message);}
 }
 function setTrackEnabled(track,value){
  const control=enabledControl(track);if(control){control.checked=!!value;control.dispatchEvent(new Event('change',{bubbles:true}));}
@@ -187,7 +218,7 @@ function setTrackVolume(track,value){
 }
 function changeVariant(id){
  if(!['A','B','C'].includes(id))return;
- try{if(typeof selectDrumCandidate==='function')selectDrumCandidate(id);else APP.activeDrumVariant=id;
+ try{stopPreview();if(typeof selectDrumCandidate==='function')selectDrumCandidate(id);else APP.activeDrumVariant=id;
   TRACK_IDS.forEach(k=>selectedIndexes[k]=-1);renderTrackEditor();
  }catch(error){setStatus('err','候補の切替に失敗しました: '+error.message);}
 }
