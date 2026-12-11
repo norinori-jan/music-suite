@@ -78,6 +78,7 @@ test("track edits sync export data and preserve all A/B/C snapshots",async()=>{
 test("individual audition can be stopped and cancels pending preview events",async()=>{
  const editor=await readFile(editorPath,"utf8");
  assert.ok(editor.includes("let focusedTrack='melody',previewGeneration=0,previewTimers=[]"));
+ assert.ok(editor.includes("let focusedTrack='melody',previewGeneration=0,previewTimers=[],previewAudioSession=null"));
  assert.ok(editor.includes("function stopPreview(){"));
  assert.ok(editor.includes("previewTimers.forEach(timer=>clearTimeout(timer))"));
  assert.ok(editor.includes("previewGeneration++"));
@@ -102,4 +103,58 @@ test("A/B/C selector change is delegated exactly once",async()=>{
  const editor=await readFile(editorPath,"utf8");
  assert.equal(editor.split("$"+"('track-editor-variant').addEventListener").length-1,0);
  assert.equal(editor.split("if(e.target.id==='track-editor-variant')changeVariant(e.target.value)").length-1,1);
+});
+
+test("private preview voices and isolated drum sample state",async()=>{
+ const [editor,html]=await Promise.all([readFile(editorPath,"utf8"),readFile(htmlPath,"utf8")]);
+ const release=editor.slice(editor.indexOf("function releasePreviewVoices(){"),editor.indexOf("function stopPreview(){"));
+ assert.ok(editor.includes("function createPreviewAudioSession(track){"));
+ assert.ok(!/melodySynth|melodySampler|bassSynth|bassSampler|guitarSynth|guitarSampler|pianoSynth|pianoSampler|stringsSynth|electricGuitarSynth/.test(release));
+ assert.ok(release.includes("window.stopDrumPreviewPlayback?.(session)"));
+ assert.ok(editor.includes("try{stopPreview();if(typeof selectDrumCandidate==='function')"));
+ assert.ok(html.includes("function playDrumSample(pitch,velocity,when,previewSession=null)"));
+ assert.ok(html.includes("const sources=previewSession?.sampleSources||activeDrumSampleSources"));
+ assert.ok(html.includes("const activeOpenHat=previewSession?previewSession.openHat:activeSampleOpenHat"));
+ assert.ok(html.includes("function stopDrumPreviewPlayback(previewSession=null)"));
+});
+
+test("runtime: preview stop releases private voice, not shared playback synth",async()=>{
+ const editor=await readFile(editorPath,"utf8");
+ let privateReleases=0,sharedReleases=0,stopped=null,nextTimer=0;
+ class Voice{constructor(){this.volume={value:0};}connect(){return this;}triggerAttackRelease(){}releaseAll(){privateReleases++;}dispose(){}}
+ class Base{}
+ const context={
+  window:{stopDrumPreviewPlayback(session){stopped=session;}},
+  document:{readyState:"loading",addEventListener(){}},
+  Tone:{PolySynth:Voice,Synth:Base,start:async()=>{},now:()=>0,Frequency:()=>({toNote:()=>"C4"})},
+  APP:{activeDrumVariant:"A",arrangements:{A:{tracks:{melody:{notes:[{pitch:60,startBeat:0,durationBeats:.5,vel:90}]}}}}},
+  getMelodyBus:()=>({}),PROJ_BPM:()=>120,setStatus(){},melodySynth:{releaseAll(){sharedReleases++;}},
+  setTimeout(){return ++nextTimer;},clearTimeout(){}
+ };
+ new Script(editor).runInNewContext(context);
+ await context.window.MusicSuiteTrackEditor.audition("melody");
+ context.window.MusicSuiteTrackEditor.stopPreview();
+ assert.equal(privateReleases,1);
+ assert.equal(sharedReleases,0);
+ assert.equal(stopped.track,"melody");
+});
+
+test("runtime: stop during Tone.start prevents stale preview voice creation",async()=>{
+ const editor=await readFile(editorPath,"utf8");
+ let resolveStart,created=0,nextTimer=0;
+ class Voice{constructor(){this.volume={value:0};}connect(){return this;}triggerAttackRelease(){}releaseAll(){}dispose(){}}
+ class Base{}
+ const context={
+  window:{stopDrumPreviewPlayback(){}},document:{readyState:"loading",addEventListener(){}},
+  Tone:{PolySynth:class extends Voice{constructor(){super();created++;}},Synth:Base,start:()=>new Promise(resolve=>{resolveStart=resolve;}),now:()=>0,Frequency:()=>({toNote:()=>"C4"})},
+  APP:{activeDrumVariant:"A",arrangements:{A:{tracks:{melody:{notes:[{pitch:60,startBeat:0,durationBeats:.5,vel:90}]}}}}},
+  getMelodyBus:()=>({}),PROJ_BPM:()=>120,setStatus(){},setTimeout(){return ++nextTimer;},clearTimeout(){}
+ };
+ new Script(editor).runInNewContext(context);
+ const pending=context.window.MusicSuiteTrackEditor.audition("melody");
+ await Promise.resolve();
+ context.window.MusicSuiteTrackEditor.stopPreview();
+ resolveStart();
+ await pending;
+ assert.equal(created,0);
 });
