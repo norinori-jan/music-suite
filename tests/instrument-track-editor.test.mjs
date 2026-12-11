@@ -112,9 +112,9 @@ test("private preview voices and isolated drum sample state",async()=>{
  assert.ok(!/melodySynth|melodySampler|bassSynth|bassSampler|guitarSynth|guitarSampler|pianoSynth|pianoSampler|stringsSynth|electricGuitarSynth/.test(release));
  assert.ok(release.includes("window.stopInstrumentPreviewPlayback?.(session)"));
  assert.ok(editor.includes("try{stopPreview();if(typeof selectDrumCandidate==='function')"));
- assert.ok(html.includes("function playDrumSample(pitch,velocity,when,previewSession=null)"));
- assert.ok(html.includes("const sources=previewSession?.sampleSources||activeDrumSampleSources"));
- assert.ok(html.includes("const activeOpenHat=previewSession?previewSession.openHat:activeSampleOpenHat"));
+ assert.ok(html.includes("function playDrumSample(pitch,velocity,when)"));
+ assert.ok(html.includes("function playPreviewDrumSample(pitch,velocity,when,previewSession)"));
+ assert.ok(html.includes("previewSession.openHat.stop(at)"));
  assert.ok(html.includes("function stopInstrumentPreviewPlayback(previewSession)"));
 });
 
@@ -124,7 +124,7 @@ test("runtime: preview stop releases private voice, not shared playback synth",a
  class Voice{constructor(){this.volume={value:0};}connect(){return this;}triggerAttackRelease(){}releaseAll(){privateReleases++;}dispose(){}}
  class Base{}
  const context={
-  window:{stopDrumPreviewPlayback(session){stopped=session;}},
+  window:{stopInstrumentPreviewPlayback(session){stopped=session;}},
   document:{readyState:"loading",addEventListener(){}},
   Tone:{PolySynth:Voice,Synth:Base,start:async()=>{},now:()=>0,Frequency:()=>({toNote:()=>"C4"})},
   APP:{activeDrumVariant:"A",arrangements:{A:{tracks:{melody:{notes:[{pitch:60,startBeat:0,durationBeats:.5,vel:90}]}}}}},
@@ -145,7 +145,7 @@ test("runtime: stop during Tone.start prevents stale preview voice creation",asy
  class Voice{constructor(){this.volume={value:0};}connect(){return this;}triggerAttackRelease(){}releaseAll(){}dispose(){}}
  class Base{}
  const context={
-  window:{stopDrumPreviewPlayback(){}},document:{readyState:"loading",addEventListener(){}},
+  window:{stopInstrumentPreviewPlayback(){}},document:{readyState:"loading",addEventListener(){}},
   Tone:{PolySynth:class extends Voice{constructor(){super();created++;}},Synth:Base,start:()=>new Promise(resolve=>{resolveStart=resolve;}),now:()=>0,Frequency:()=>({toNote:()=>"C4"})},
   APP:{activeDrumVariant:"A",arrangements:{A:{tracks:{melody:{notes:[{pitch:60,startBeat:0,durationBeats:.5,vel:90}]}}}}},
   getMelodyBus:()=>({}),PROJ_BPM:()=>120,setStatus(){},setTimeout(){return ++nextTimer;},clearTimeout(){}
