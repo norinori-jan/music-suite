@@ -15,7 +15,7 @@ const server=createServer(async(req,res)=>{
   if(target!==root&&!target.startsWith(root+path.sep)){res.writeHead(403).end("Forbidden");return;}
   res.writeHead(200,{"Content-Type":mime[path.extname(target)]||"application/octet-stream"});
   res.end(await readFile(target));
- }catch{res.writeHead(404).end("Not Found");}
+ }catch{if(!res.headersSent&&!res.destroyed)res.writeHead(404).end("Not Found");}
 });
 let browser,serverListening=false;
 try{
