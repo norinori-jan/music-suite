@@ -202,7 +202,7 @@ test("TL-20b six-track round trip allows melody edits but still protects lyrics 
   const start=html.indexOf("function normalizeCompositionValue");
   const end=html.indexOf("function midiToNoteName",start);
   const helpers=new Function(html.slice(start,end)+"\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
-  const base={bpm:100,timeSig:4,bars:8,div:16,
+  const base={projectId:"p1",bpm:100,timeSig:4,bars:8,div:16,
     melody:{notes:[{id:"m1",pitch:60,startBeat:0,durationBeats:1,lyricId:"l1"}]},
     lyricProject:{notes:[{id:"m1",lyricId:"l1",lyric:"hello",role:"A",section:"Verse"}]},
     lyrics:"hello",chords:[{bar:1,chord:"C"}]};
