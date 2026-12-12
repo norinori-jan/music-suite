@@ -414,6 +414,7 @@ try {
     const switchedToC = APP.activeDrumVariant === "C";
     return { source, bars: APP.bars, timeSig: APP.timeSig, counts, switchedToB, switchedToC };
   });
+  console.log("STANDALONE_DEBUG " + JSON.stringify(standaloneReport));
   assert.equal(standaloneReport.source, "beat-lab-standalone", "a no-import launch must seed standalone material");
   assert.ok(standaloneReport.bars > 0 && standaloneReport.timeSig > 0, "standalone timeline must remain valid");
   for (const variant of ["A", "B", "C"]) {
