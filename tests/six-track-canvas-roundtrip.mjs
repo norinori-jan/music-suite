@@ -99,6 +99,7 @@ try{
    status:document.getElementById("beatlab-return-status")?.textContent||""
   };
  });
+ if(!returned.comparison.ok)console.log("ROUNDTRIP_DIFF "+JSON.stringify({errors:returned.comparison.errors,baselineLyrics:returned.baseline.lyrics,currentLyrics:returned.current.lyrics,baselineAssignments:returned.baseline.lyricAssignments,currentAssignments:returned.current.lyricAssignments}));
  assert.equal(returned.comparison.ok,true,"Canvas must report protected composition data unchanged: "+JSON.stringify(returned.comparison.errors));
  assert.ok(returned.comparison.changedTracks.some(item=>item.variant==="A"&&item.track==="melody"),"the A Melody edit must be reported as an intentional instrument change");
  assert.ok(returned.comparison.changedTracks.some(item=>item.variant==="A"&&item.track==="strings"),"the A Strings edit must be reported as an intentional instrument change");
