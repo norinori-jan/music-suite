@@ -293,6 +293,44 @@ try {
     return results;
   });
   assert.ok(individualAuditions.every(result => result.status === "resolved"), "all six individual audition actions must resolve");
+  const individualStopReport = await page.evaluate(async () => {
+    const loaded = await loadDrumSampleKit();
+    if (!loaded || !drumSamplesReady) throw new Error("CC0 drum samples must load before the stop test");
+    const proto = AudioBufferSourceNode.prototype;
+    const originalStart = proto.start;
+    const originalStop = proto.stop;
+    let starts = 0, stops = 0;
+    proto.start = function(...args) { starts++; return originalStart.apply(this, args); };
+    proto.stop = function(...args) { stops++; return originalStop.apply(this, args); };
+    try {
+      await MusicSuiteTrackEditor.audition("drums");
+      for (let i = 0; i < 80 && starts === 0; i++) await new Promise(resolve => setTimeout(resolve, 25));
+      const sampleStartsBeforeStop = starts;
+      document.querySelector('[data-track-card="drums"] [data-action="stop-audition"]').click();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      const drumSampleStops = stops;
+      let synthDisposals = 0;
+      const dispose = Tone.PolySynth.prototype.dispose;
+      Tone.PolySynth.prototype.dispose = function(...args) { synthDisposals++; return dispose.apply(this, args); };
+      try {
+        await MusicSuiteTrackEditor.audition("melody");
+        await new Promise(resolve => setTimeout(resolve, 100));
+        document.querySelector('[data-track-card="melody"] [data-action="stop-audition"]').click();
+        await new Promise(resolve => setTimeout(resolve, 40));
+      } finally {
+        Tone.PolySynth.prototype.dispose = dispose;
+      }
+      return { sampleStartsBeforeStop, drumSampleStops, synthDisposals };
+    } finally {
+      proto.start = originalStart;
+      proto.stop = originalStop;
+      MusicSuiteTrackEditor.stopPreview();
+    }
+  });
+  assert.ok(individualStopReport.sampleStartsBeforeStop > 0, "individual drum audition must start decoded CC0 sample sources");
+  assert.ok(individualStopReport.drumSampleStops > 0, "individual stop must stop active decoded drum sample sources");
+  assert.ok(individualStopReport.synthDisposals > 0, "individual stop must dispose active synth voices");
+
   const independentSnapshots = await page.evaluate(() => {
     const active = APP.activeDrumVariant;
     const beforeA = APP.arrangements.A.tracks.piano.notes.length;
