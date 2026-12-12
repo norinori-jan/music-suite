@@ -107,7 +107,7 @@ test("TL-17 Canvas to BEAT//LAB payload carries baseline and return comparison",
   assert.match(canvas, /localStorage\.setItem\('compositionRoundTripBaseline'/);
   assert.match(beatLab, /Object\.assign\(\{\},base/);
   assert.match(beatLab, /data\.fromBeatLab=true/);
-  assert.match(canvas, /compareCompositionSnapshot\(project\.roundTripBaseline,project,\{allowedChanges:\['drums'\]\}\)/);
+  assert.match(canvas, /compareCompositionSnapshot\(project\.roundTripBaseline,project,\{allowedChanges:\['drums','melody'\]\}\)/);
   assert.match(canvas, /往復比較OK/);
 });
 
@@ -193,7 +193,27 @@ test("TL-20 BEAT//LAB drum edits are allowed but composition data remains unchan
   const changedChord = structuredClone(editedDrums);
   changedChord.chords[0].chord = "Am";
   assert.ok(helpers.compareCompositionSnapshot(baseline,changedChord,{allowedChanges:["drums"]}).errors.includes("chords が保存前と一致しません"));
-  assert.match(html,/allowedChanges:\['drums'\]/);
+  assert.match(html,/allowedChanges:\['drums','melody'\]/);
+});
+
+test("TL-20b six-track round trip allows melody edits but still protects lyrics and chords", async () => {
+  const html=await readFile(canvasPath,"utf8");
+  assert.match(html,/allowedChanges:\['drums','melody'\]/);
+  const start=html.indexOf("function normalizeCompositionValue");
+  const end=html.indexOf("function midiToNoteName",start);
+  const helpers=new Function(html.slice(start,end)+"\\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
+  const base={bpm:100,timeSig:4,bars:8,div:16,
+    melody:{notes:[{id:"m1",pitch:60,startBeat:0,durationBeats:1,lyricId:"l1"}]},
+    lyricProject:{notes:[{id:"m1",lyricId:"l1",lyric:"hello",role:"A",section:"Verse"}]},
+    lyrics:"hello",chords:[{bar:1,chord:"C"}]};
+  const baseline=helpers.createCompositionSnapshot(base);
+  const edited=structuredClone(base);
+  edited.melody.notes[0].pitch=62;
+  assert.equal(helpers.compareCompositionSnapshot(baseline,edited,{allowedChanges:["drums","melody"]}).ok,true);
+  edited.lyrics="changed lyric";
+  assert.ok(helpers.compareCompositionSnapshot(baseline,edited,{allowedChanges:["drums","melody"]}).errors.includes("lyrics が保存前と一致しません"));
+  edited.lyrics="hello";edited.chords[0].chord="Am";
+  assert.ok(helpers.compareCompositionSnapshot(baseline,edited,{allowedChanges:["drums","melody"]}).errors.includes("chords が保存前と一致しません"));
 });
 
 test("TL-21 JSON import retains chord progression from the saved project", async () => {
