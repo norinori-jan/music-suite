@@ -79,7 +79,7 @@ try{
  assert.equal(editedBeforeReturn.active,"A");
  await page.evaluate(()=>returnToCompositionCanvas());
  await page.waitForURL(url=>url.pathname.endsWith("/apps/composition-canvas.html")&&url.hash.includes("import="),{timeout:15000});
- await page.waitForFunction(()=>window.__lastDrumProject?.fromBeatLab===true&&typeof window.compareCompositionSnapshot==="function",null,{timeout:15000});
+ await page.waitForFunction(()=>window.__lastDrumProject?.roundTripBaseline&&typeof window.compareCompositionSnapshot==="function",null,{timeout:15000});
  const returned=await page.evaluate(()=>{
   const project=window.__lastDrumProject;
   const comparison=compareCompositionSnapshot(project.roundTripBaseline,project,{allowedChanges:["instrumentTracks"]});
