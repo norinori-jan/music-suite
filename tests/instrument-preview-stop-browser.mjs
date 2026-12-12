@@ -31,26 +31,27 @@ try{
   page.locator('button[onclick="openStandardTestSongInBeatLab()"]').click()
  ]);
  await page.waitForFunction(()=>window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length===6,null,{timeout:15000});
- await page.evaluate(async()=>{
-  if(typeof loadDrumSampleKit==="function")await loadDrumSampleKit();
-  const original=window.stopInstrumentPreviewPlayback;
-  window.__previewStopReports=[];
-  window.stopInstrumentPreviewPlayback=session=>{
-   window.__previewStopReports.push({track:session?.track,nodes:session?.nodes?.length||0,sampleSources:session?.sampleSources?.size||0});
-   return original?.(session);
-  };
- });
- await page.waitForFunction(()=>window.drumSamplesReady===true,null,{timeout:30000});
+  await page.evaluate(()=>{
+   const original=window.stopInstrumentPreviewPlayback;
+   window.__previewStopReports=[];
+   window.stopInstrumentPreviewPlayback=session=>{
+    window.__previewStopReports.push({track:session?.track,nodes:session?.nodes?.length||0,sampleSources:session?.sampleSources?.size||0});
+    return original?.(session);
+   };
+  });
+  // Start Web Audio from a real browser click so autoplay policy is satisfied.
+  await page.locator("#drum-sample-load-btn").click();
+  await page.waitForFunction(()=>window.drumSamplesReady===true,null,{timeout:30000});
  const reports=[];
  for(const track of ["melody","piano","guitar","bass","strings","drums"]){
-  await page.evaluate(async id=>{await MusicSuiteTrackEditor.audition(id);},track);
-  await page.waitForTimeout(100);
+  await page.locator('[data-track-card="'+track+'"] [data-action="audition"]').click();
+  await page.waitForTimeout(180);
   const beforeStop=await page.evaluate(id=>({
    track:id,
    status:document.getElementById("track-editor-status")?.textContent||"",
    playing:window.MusicSuiteTrackEditor.getState().focusedTrack===id
   }),track);
-  await page.evaluate(()=>MusicSuiteTrackEditor.stopPreview());
+  await page.locator('[data-track-card="'+track+'"] [data-action="stop-audition"]').click();
   const stopped=await page.evaluate(()=>window.__previewStopReports.at(-1)||null);
   assert.ok(stopped,track+" stop must release its private preview session");
   assert.equal(stopped.track,track,track+" stop must target the active instrument session");
@@ -58,14 +59,14 @@ try{
   if(track==="drums")assert.ok(stopped.sampleSources>0,"drum audition must start decoded sample sources before stop");
   reports.push({track,...stopped,beforeStop});
  }
- const globalStop=await page.evaluate(async()=>{
-  await Tone.start();
-  await togglePlay();
-  await new Promise(resolve=>setTimeout(resolve,180));
-  const before={playing:APP.playing,sampleSources:activeDrumSampleSources.size};
-  stopPlay();
-  return {before,after:{playing:APP.playing,sampleSources:activeDrumSampleSources.size,meter:getAudioPlaybackDiagnostics().meterMonitoring}};
- });
+  // The full-mix button invokes Tone.start() synchronously from a real click.
+  await page.locator("#track-editor-fullmix").click();
+  await page.waitForFunction(()=>APP.playing===true,null,{timeout:10000});
+  const globalStop=await page.evaluate(()=>{
+   const before={playing:APP.playing,sampleSources:activeDrumSampleSources.size};
+   stopPlay();
+   return {before,after:{playing:APP.playing,sampleSources:activeDrumSampleSources.size,meter:getAudioPlaybackDiagnostics().meterMonitoring}};
+  });
  assert.equal(globalStop.before.playing,true,"ensemble playback must be running before global stop");
  assert.equal(globalStop.after.playing,false,"global stop must stop ensemble playback");
  assert.equal(globalStop.after.sampleSources,0,"global stop must release active decoded drum samples");
