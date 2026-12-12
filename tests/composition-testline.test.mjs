@@ -699,26 +699,34 @@ test("TL-53 returning from BEAT//LAB transfers the edited project and round-trip
   assert.match(body,/composition-canvas\.html#import=/);
 });
 
-test("TL-54 Composition Canvas restores returned rhythm and offers an explicit resume route with the same song data", async () => {
+test("TL-54 Composition Canvas preserves all instrument tracks across return and resume", async () => {
   const html=await readFile(canvasPath,"utf8");
   assert.match(html,/id="beatlab-return-banner"/);
-  const start=html.indexOf("function restoreBeatLabProject(project)");
-  const end=html.indexOf("\nfunction sendToSheet",start);
-  assert.ok(start>=0&&end>start);
-  const restore=html.slice(start,end);
-  assert.match(restore,/window\.__lastDrumProject=/);
-  assert.match(restore,/roundTripBaseline:project\.roundTripBaseline/);
-  assert.match(restore,/returnBanner\.style\.display='block'/);
-  const resumeStart=html.indexOf("function resumeBeatLabWork()");
-  const resumeEnd=html.indexOf("\nfunction sendToSheet",resumeStart);
-  assert.ok(resumeStart>=0&&resumeEnd>resumeStart);
+
+  const restoreStart=html.indexOf("function restoreBeatLabProject(project)");
+  const resumeStart=html.indexOf("function resumeBeatLabWork()",restoreStart);
+  assert.ok(restoreStart>=0&&resumeStart>restoreStart);
+  const restore=html.slice(restoreStart,resumeStart);
+  assert.match(restore,/window\\.__lastDrumProject=/);
+  assert.match(restore,/roundTripBaseline:project\\.roundTripBaseline/);
+  assert.match(restore,/strings:project\\.strings\\|\\|\\{notes:\\[\\]\\}/);
+  assert.match(restore,/returnBanner\\.style\\.display='block'/);
+
+  const resumeEnd=html.indexOf("\\nfunction sendToSheet",resumeStart);
+  assert.ok(resumeEnd>resumeStart);
   const resume=html.slice(resumeStart,resumeEnd);
   for(const field of ["drums","melody","arrangement","rhythmVariations","testMode","roundTripBaseline"]) {
-    assert.match(resume,new RegExp("project\\."+field+"="));
+    assert.match(resume,new RegExp("project\\\\."+field+"="));
   }
-  assert.match(resume,/beat-lab\.html#import=/);
-});
+  assert.match(resume,/project\\.strings=saved\\.strings/);
+  assert.match(resume,/beat-lab\\.html#import=/);
 
+  const sendStart=html.indexOf("function sendToBeatLab()");
+  const sendEnd=html.indexOf("\\nfunction normalizeCompositionValue",sendStart);
+  assert.ok(sendStart>=0&&sendEnd>sendStart);
+  const send=html.slice(sendStart,sendEnd);
+  assert.match(send,/project\\.strings=window\\.__lastDrumProject\\?\\.strings\\|\\|incoming\\.strings/);
+});
 
 test("TL-55 melody-aware rhythm context summarizes note positions, duration, density and rests", async () => {
   const html=await readFile(beatLabPath,"utf8");
