@@ -1608,28 +1608,55 @@ function normalizeCompositionValue(value){
   return Object.fromEntries(Object.keys(value).filter(k=>!['exported','updatedAt','createdAt'].includes(k)).sort().map(k=>[k,normalizeCompositionValue(value[k])]));
 }
 function createCompositionSnapshot(project){
-  const melody=project.melody?.notes||[];
-  const lyricNotes=project.lyricProject?.notes||[];
+  const melody=Array.isArray(project.melody?.notes)?project.melody.notes:[];
+  const lyricNotes=Array.isArray(project.lyricProject?.notes)?project.lyricProject.notes:[];
+  const trackNames=['melody','piano','guitar','bass','strings','drums'];
+  const activeVariant=['A','B','C'].includes(project.activeArrangement)?project.activeArrangement:
+    (['A','B','C'].includes(project.activeDrumVariant)?project.activeDrumVariant:'A');
+  const arrangements=project.arrangements&&typeof project.arrangements==='object'?project.arrangements:{};
+  const topLevelTracks={};
+  trackNames.forEach(name=>{topLevelTracks[name]=Array.isArray(project[name]?.notes)?project[name].notes:[];});
+  const variants={};
+  ['A','B','C'].forEach(id=>{
+    const savedTracks=arrangements[id]?.tracks&&typeof arrangements[id].tracks==='object'?arrangements[id].tracks:{};
+    const tracks={};
+    trackNames.forEach(name=>{
+      const savedNotes=savedTracks[name]?.notes;
+      // An explicit empty array is intentional data and must never be replaced by a fallback.
+      tracks[name]=Array.isArray(savedNotes)?savedNotes:(id===activeVariant?topLevelTracks[name]:[]);
+    });
+    variants[id]=normalizeCompositionValue(tracks);
+  });
+  const melodyLyricLinks=melody.filter(n=>n&&n.lyricId).map(n=>({id:n.id||null,lyricId:n.lyricId})).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
   return {
-    projectId:project.lyricProject?.projectId||window.__musicProjectId||null,
+    projectId:project.lyricProject?.projectId||(typeof window!=='undefined'?window.__musicProjectId:null)||null,
     timeline:{bpm:Number(project.bpm)||120,timeSig:Number(project.timeSig)||4,bars:Number(project.bars)||2,div:Number(project.div)||16},
     melody:melody.map(n=>({id:n.id||null,pitch:n.pitch,startBeat:n.startBeat,durationBeats:n.durationBeats,lyricId:n.lyricId||null})).sort((a,b)=>String(a.id).localeCompare(String(b.id))),
+    melodyLyricLinks,
     lyrics:{text:project.lyrics||'',sections:normalizeCompositionValue(project.sections||project.lyricProject?.sections||[])},
     lyricAssignments:lyricNotes.map(n=>({id:n.id||null,lyricId:n.lyricId||null,lyric:n.lyric||'',role:n.role||'',section:n.section||''})).sort((a,b)=>String(a.id).localeCompare(String(b.id))),
-    chords:normalizeCompositionValue(project.chords||project.generatedMusic?.chords||[])
+    chords:normalizeCompositionValue(project.chords||project.generatedMusic?.chords||[]),
+    instrumentTracks:{activeVariant,variants}
   };
 }
 function compareCompositionSnapshot(baseline,project,options={}){
   if(!baseline)return {ok:false,errors:['比較元スナップショットがありません']};
   const current=createCompositionSnapshot(project),errors=[];
   const allowedChanges=new Set(options.allowedChanges||[]);
-  const checked=['timeline','lyrics','melody','lyricAssignments','chords'];
+  const checked=['timeline','lyrics','melodyLyricLinks','lyricAssignments','chords','instrumentTracks'];
   for(const key of checked){
     if(allowedChanges.has(key))continue;
     if(JSON.stringify(normalizeCompositionValue(baseline[key]))!==JSON.stringify(normalizeCompositionValue(current[key])))errors.push(key+' が保存前と一致しません');
   }
-  return {ok:errors.length===0,errors,checked:checked.filter(key=>!allowedChanges.has(key)),allowedChanges:[...allowedChanges]};
+  const changedTracks=[],before=baseline.instrumentTracks?.variants||{},after=current.instrumentTracks?.variants||{};
+  ['A','B','C'].forEach(variant=>{
+    trackNamesForComparison.forEach(track=>{
+      if(JSON.stringify(normalizeCompositionValue(before[variant]?.[track]??[]))!==JSON.stringify(normalizeCompositionValue(after[variant]?.[track]??[])))changedTracks.push({variant,track});
+    });
+  });
+  return {ok:errors.length===0,errors,checked:checked.filter(key=>!allowedChanges.has(key)),allowedChanges:[...allowedChanges],changedTracks,changedVariants:[...new Set(changedTracks.map(item=>item.variant))]};
 }
+const trackNamesForComparison=['melody','piano','guitar','bass','strings','drums'];
 function midiToNoteName(midi){
   const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
   const n=Math.round(Number(midi));
@@ -1638,8 +1665,8 @@ function midiToNoteName(midi){
 
 function restoreBeatLabProject(project){
   if(!project||project.source!=='composition-canvas'||!project.fromBeatLab)return false;
-  // BEAT//LAB now edits all six tracks: drum and melody note edits are intentional; lyrics, lyric assignments, timeline and chords remain protected.
-  const comparison=compareCompositionSnapshot(project.roundTripBaseline,project,{allowedChanges:['drums','melody']});
+  // BEAT//LAB edits all six instrument tracks intentionally; timeline, lyrics, lyric links, assignments and chords remain protected.
+  const comparison=compareCompositionSnapshot(project.roundTripBaseline,project,{allowedChanges:['melody','instrumentTracks']});
   window.__incomingLyricProject=project.lyricProject||window.__incomingLyricProject||{};
   window.__lyricMusicSketch=project.generatedMusic||window.__incomingLyricProject.generatedMusic||null;
   restoreChordProgressionInput(window.__lyricMusicSketch);
