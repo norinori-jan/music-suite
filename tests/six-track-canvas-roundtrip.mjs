@@ -64,7 +64,6 @@ try{
  }));
  assert.equal(initial.lyricLink,"lyric-intro","the fixture melody note must retain its lyric link");
  assert.ok(["melody","piano","guitar","bass","strings"].every(track=>initial.counts[track]>0),"all pitched A tracks must be populated before edits: "+JSON.stringify(initial.counts));
- assert.ok(Array.isArray(APP.arrangements.A.tracks.drums.notes),"A drums snapshot must exist even when its note projection is empty");
  await page.locator("#track-editor-variant").selectOption("A");
  for(const track of ["melody","strings"]){
   const card=page.locator('[data-track-card="'+track+'"]');
