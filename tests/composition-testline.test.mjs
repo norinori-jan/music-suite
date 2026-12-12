@@ -194,10 +194,10 @@ test("TL-20 six instrument edits are reported while composition structure remain
   edited.arrangements.C.tracks.piano.notes[0].pitch=65;
   edited.arrangements.C.tracks.strings.notes=[];
   edited.arrangements.A.tracks.drums.notes[0].vel=55;
-  const result=helpers.compareCompositionSnapshot(baseline,edited,{allowedChanges:["melody","instrumentTracks"]});
+  const result=helpers.compareCompositionSnapshot(baseline,edited,{allowedChanges:["instrumentTracks"]});
   assert.equal(result.ok,true);
   assert.deepEqual(result.changedTracks,[
-    {variant:"A",track:"drums"},{variant:"A",track:"strings"},
+    {variant:"A",track:"strings"},{variant:"A",track:"drums"},
     {variant:"B",track:"melody"},{variant:"C",track:"piano"}
   ]);
   assert.deepEqual(result.changedVariants,["A","B","C"]);
@@ -217,17 +217,17 @@ test("TL-20b six-track comparison protects lyrics, assignments, chords and timel
     arrangements:{A:{tracks:{melody:{notes:[{id:"m1",pitch:60,startBeat:0,durationBeats:1,lyricId:"l1"}]}}}}};
   const baseline=helpers.createCompositionSnapshot(base);
   const allowedMelodyEdit=structuredClone(base);allowedMelodyEdit.melody.notes[0].pitch=62;
-  assert.equal(helpers.compareCompositionSnapshot(baseline,allowedMelodyEdit,{allowedChanges:["melody","instrumentTracks"]}).ok,true);
+  assert.equal(helpers.compareCompositionSnapshot(baseline,allowedMelodyEdit,{allowedChanges:["instrumentTracks"]}).ok,true);
   const changedLyricLink=structuredClone(allowedMelodyEdit);changedLyricLink.melody.notes[0].lyricId="other";
-  assert.ok(helpers.compareCompositionSnapshot(baseline,changedLyricLink,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("melodyLyricLinks が保存前と一致しません"));
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedLyricLink,{allowedChanges:["instrumentTracks"]}).errors.includes("melodyLyricLinks が保存前と一致しません"));
   const changedAssignments=structuredClone(base);changedAssignments.lyricProject.notes[0].lyric="changed";
-  assert.ok(helpers.compareCompositionSnapshot(baseline,changedAssignments,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("lyricAssignments が保存前と一致しません"));
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedAssignments,{allowedChanges:["instrumentTracks"]}).errors.includes("lyricAssignments が保存前と一致しません"));
   const changedLyrics=structuredClone(base);changedLyrics.lyrics="changed lyric";
-  assert.ok(helpers.compareCompositionSnapshot(baseline,changedLyrics,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("lyrics が保存前と一致しません"));
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedLyrics,{allowedChanges:["instrumentTracks"]}).errors.includes("lyrics が保存前と一致しません"));
   const changedChord=structuredClone(base);changedChord.chords[0].chord="Am";
-  assert.ok(helpers.compareCompositionSnapshot(baseline,changedChord,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("chords が保存前と一致しません"));
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedChord,{allowedChanges:["instrumentTracks"]}).errors.includes("chords が保存前と一致しません"));
   const changedTimeline=structuredClone(base);changedTimeline.bpm=128;
-  assert.ok(helpers.compareCompositionSnapshot(baseline,changedTimeline,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("timeline が保存前と一致しません"));
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedTimeline,{allowedChanges:["instrumentTracks"]}).errors.includes("timeline が保存前と一致しません"));
 });
 
 test("TL-21 JSON import retains chord progression from the saved project", async () => {
