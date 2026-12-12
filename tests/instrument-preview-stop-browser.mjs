@@ -44,9 +44,10 @@ try{
   await page.locator("#tab-step").click();
   await page.locator("#audio-tools > summary").click();
   await page.locator("#drum-sample-load-btn").click();
-  await page.waitForFunction(()=>window.drumSamplesReady===true,null,{timeout:30000});
+  await page.waitForFunction(()=>typeof drumSamplesReady!=="undefined"&&drumSamplesReady,null,{timeout:30000});
+  const sampleKit=await page.evaluate(()=>window.__drumSampleKitDiagnostics||null);
+  assert.ok(sampleKit&&!sampleKit.error&&sampleKit.loaded>=3,"CC0 drum samples must finish loading: "+JSON.stringify(sampleKit));
   await page.locator("#tab-tracks").click();
-  await page.waitForFunction(()=>window.drumSamplesReady===true,null,{timeout:30000});
  const reports=[];
  for(const track of ["melody","piano","guitar","bass","strings","drums"]){
   await page.locator('[data-track-card="'+track+'"] [data-action="audition"]').click();
