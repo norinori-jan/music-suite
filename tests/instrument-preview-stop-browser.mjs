@@ -42,6 +42,7 @@ try{
   // Start Web Audio from a real browser click so autoplay policy is satisfied.
   // The sample-loader control lives in the STEP view; switch views before the real click.
   await page.locator("#tab-step").click();
+  await page.locator("#audio-tools > summary").click();
   await page.locator("#drum-sample-load-btn").click();
   await page.waitForFunction(()=>window.drumSamplesReady===true,null,{timeout:30000});
   await page.locator("#tab-tracks").click();
