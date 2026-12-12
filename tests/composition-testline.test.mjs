@@ -107,7 +107,7 @@ test("TL-17 Canvas to BEAT//LAB payload carries baseline and return comparison",
   assert.match(canvas, /localStorage\.setItem\('compositionRoundTripBaseline'/);
   assert.match(beatLab, /Object\.assign\(\{\},base/);
   assert.match(beatLab, /data\.fromBeatLab=true/);
-  assert.match(canvas, /compareCompositionSnapshot\(project\.roundTripBaseline,project,\{allowedChanges:\['drums','melody'\]\}\)/);
+  assert.match(canvas, /compareCompositionSnapshot\(project\.roundTripBaseline,project,\{allowedChanges:\['instrumentTracks'\]\}\)/);
   assert.match(canvas, /往復比較OK/);
 });
 
@@ -126,8 +126,11 @@ test("TL-18 snapshot comparator checks timeline, note IDs, lyric IDs and chords"
   const snap = helpers.createCompositionSnapshot(base);
   assert.equal(helpers.compareCompositionSnapshot(snap,base).ok,true);
   const changed = structuredClone(base);
-  changed.melody.notes[0].startBeat = 1;
-  assert.ok(helpers.compareCompositionSnapshot(snap,changed).errors.includes("melody が保存前と一致しません"));
+  changed.melody.notes[0].lyricId = "other";
+  assert.ok(helpers.compareCompositionSnapshot(snap,changed,{allowedChanges:["instrumentTracks"]}).errors.includes("melodyLyricLinks が保存前と一致しません"));
+  const editedPitch = structuredClone(base);
+  editedPitch.melody.notes[0].pitch = 64;
+  assert.equal(helpers.compareCompositionSnapshot(snap,editedPitch,{allowedChanges:["instrumentTracks"]}).ok,true);
   const changedChord = structuredClone(base);
   changedChord.chords[0].chord = "Am";
   assert.ok(helpers.compareCompositionSnapshot(snap,changedChord).errors.includes("chords が保存前と一致しません"));
