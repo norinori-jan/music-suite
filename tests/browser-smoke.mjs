@@ -390,12 +390,49 @@ try {
     bass: !!bassSamplerReady
   }));
 
+  // A separate, clean browser context verifies the no-import standalone path.
+  const standalonePage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const standaloneRuntimeErrors = [];
+  standalonePage.on("pageerror", error => standaloneRuntimeErrors.push(error.stack || error.message));
+  await standalonePage.goto("http://127.0.0.1:4173/apps/beat-lab.html", { waitUntil: "domcontentloaded" });
+  await standalonePage.waitForFunction(() =>
+    !!window.MusicSuiteStandaloneArrangementGenerator &&
+    !!APP.arrangements?.A?.tracks &&
+    !!APP.arrangements?.B?.tracks &&
+    !!APP.arrangements?.C?.tracks
+  , null, { timeout: 15000 });
+  const standaloneReport = await standalonePage.evaluate(() => {
+    const names = ["melody", "piano", "guitar", "bass", "strings", "drums"];
+    const counts = Object.fromEntries(["A", "B", "C"].map(variant => [
+      variant,
+      Object.fromEntries(names.map(name => [name, APP.arrangements[variant]?.tracks?.[name]?.notes?.length ?? -1]))
+    ]));
+    const source = window.__compositionBaseProject?.source;
+    selectDrumCandidate("B");
+    const switchedToB = APP.activeDrumVariant === "B";
+    selectDrumCandidate("C");
+    const switchedToC = APP.activeDrumVariant === "C";
+    return { source, bars: APP.bars, timeSig: APP.timeSig, counts, switchedToB, switchedToC };
+  });
+  assert.equal(standaloneReport.source, "beat-lab-standalone", "a no-import launch must seed standalone material");
+  assert.ok(standaloneReport.bars > 0 && standaloneReport.timeSig > 0, "standalone timeline must remain valid");
+  for (const variant of ["A", "B", "C"]) {
+    for (const track of ["melody", "piano", "guitar", "bass", "strings", "drums"]) {
+      assert.ok(standaloneReport.counts[variant][track] > 0,
+        "standalone " + variant + " must contain notes for " + track);
+    }
+  }
+  assert.equal(standaloneReport.switchedToB, true, "standalone launch must switch to B");
+  assert.equal(standaloneReport.switchedToC, true, "standalone launch must switch to C");
+  assert.deepEqual(standaloneRuntimeErrors, [], "Standalone launch runtime errors:\\n" + standaloneRuntimeErrors.join("\\n"));
+  await standalonePage.close();
+
   assert.deepEqual(runtimeErrors, [], "Browser runtime errors detected:\n" + runtimeErrors.join("\n\n"));
   assert.deepEqual(consoleWarnings, [], "Instrument sampler initialization warnings detected:\n" + consoleWarnings.join("\n\n"));
   assert.deepEqual(sampleFailures, [], "Instrument sample requests failed:\n" + JSON.stringify(sampleFailures));
   assert.deepEqual(sampleHttpErrors, [], "Instrument samples returned HTTP errors:\n" + JSON.stringify(sampleHttpErrors));
   assert.deepEqual(samplerStatus, { piano: true, acousticGuitar: true, electricGuitar: true, bass: true }, "all four sample instruments must finish loading");
-  console.log("BROWSER_SMOKE_OK " + JSON.stringify({ toneOnBeatLab, audioDiagnosticReport, ensembleDiagnosticReport, audioStateAfterEnsemble, trackReport, playedVariants, volumeCheck, samplerStatus, sampleRequests: sampleRequests.length, sampleFailures, sampleHttpErrors, runtimeErrors: runtimeErrors.length, consoleErrors, consoleWarnings }));
+  console.log("BROWSER_SMOKE_OK " + JSON.stringify({ toneOnBeatLab, audioDiagnosticReport, ensembleDiagnosticReport, audioStateAfterEnsemble, trackReport, playedVariants, volumeCheck, samplerStatus, standaloneReport, sampleRequests: sampleRequests.length, sampleFailures, sampleHttpErrors, runtimeErrors: runtimeErrors.length, consoleErrors, consoleWarnings }));
 } finally {
   if (browser) await browser.close();
   if (serverListening) await new Promise(resolve => server.close(resolve));
