@@ -38,3 +38,5 @@ jobs:
         run: node tests/browser-smoke.mjs
       - name: Run twelve-line Composition Canvas browser test
         run: node tests/lyric-canvas-browser.mjs
+      - name: Run six-track Canvas round-trip browser test
+        run: node tests/six-track-canvas-roundtrip.mjs
