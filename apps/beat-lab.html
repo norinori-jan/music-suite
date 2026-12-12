@@ -1741,7 +1741,9 @@ function getPlayableChordEvents(project,bars,timeSig=4,variant='A'){
       if(duration>=2)add(piano,start+Math.min(2.5,duration*.625),[pitches[0]+12,pitches[2%pitches.length]+12],.32,.62);
       for(let offset=.25,step=0;offset<duration;offset+=.5,step++){add(guitar,start+offset,[pitches[(step+1)%pitches.length]+12],.28,step%2===0?.64:.46);guitar[guitar.length-1]={...guitar[guitar.length-1],instrument:'electric'};}
     }else{
-      add(piano,start,pitches,Math.max(.35,duration*.82),.68);
+      // Keep the chord bed in the upper register so melody-responsive
+      // filtering cannot erase every chord tone when the melody outlines it.
+      add(piano,start,pitches.map(p=>p+12),Math.max(.35,duration*.82),.68);
       if(duration>1.5)add(guitar,start+Math.min(2,duration*.5),[pitches[0]+12,pitches[2%pitches.length]+12],.42,.48);
     }
   });
@@ -3050,9 +3052,6 @@ document.addEventListener('keydown',e=>{
   applyLibraryPatternSilent(LIBRARY['J-Pop / Rock'][0]);
   renderStepGrid();
   checkIncomingImport();
-  if(!window.__compositionBaseProject&&!beatLabReceivedImport){
-    window.__compositionBaseProject=window.MusicSuiteStandaloneArrangementGenerator.generate({bars:APP.bars,timeSig:APP.timeSig,key:'C'});
-  }
   setStatus('ok','BEAT//LAB 起動完了 — 6楽器を同時編集。ドラムはDRUM STEPでも編集できます');
   renderRhythmVariationSelect();
   renderArrangementEffects();
@@ -3060,6 +3059,11 @@ document.addEventListener('keydown',e=>{
     restoreSongArrangement(window.__compositionBaseProject.arrangement,window.__compositionBaseProject);
   }else{
     createSongArrangement();
+  }
+  // Seed after createSongArrangement normalizes the timeline from the UI.
+  // Library drum presets may temporarily set APP.bars to a shorter pattern length.
+  if(!window.__compositionBaseProject&&!beatLabReceivedImport){
+    window.__compositionBaseProject=window.MusicSuiteStandaloneArrangementGenerator.generate({bars:APP.bars,timeSig:APP.timeSig,key:'C'});
   }
   if(isValidArrangementTimeline(APP.sections,APP.bars)&&!APP.drumVariants){
     createDrumCandidates();
