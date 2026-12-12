@@ -49,3 +49,37 @@ test("standalone seeding does not alter Canvas imports or existing project snaps
  assert.ok(html.includes("repairImportedArrangementTrackSnapshots(data);"));
  assert.ok(html.includes("if(!window.__compositionBaseProject&&!beatLabReceivedImport)"));
 });
+
+test("standalone project is wired into all five melodic arrangement tracks",async()=>{
+ const html=await readFile(appPath,"utf8");
+ const start=html.indexOf("function buildArrangementTrackSnapshot(");
+ assert.ok(start>=0);
+ let brace=html.indexOf("{",start),depth=0,end=-1;
+ for(let i=brace;i<html.length;i++){
+  if(html[i]==="{")depth++;
+  else if(html[i]==="}"&&--depth===0){end=i+1;break;}
+ }
+ assert.ok(end>start);
+ const context={
+  APP:{bars:8,timeSig:4},
+  window:{MusicSuiteStringsEngine:{generate:()=>[{pitch:60,startBeat:0,durationBeats:2,vel:80}]}},
+  cloneRhythmData:value=>JSON.parse(JSON.stringify(value)),
+  getPlayableBassNotes:()=>[],
+  buildBassNotesFromChords:()=>[{pitch:36,startBeat:0,durationBeats:1,velocity:.7}],
+  buildBassVariantNotes:notes=>notes,
+  getPlayableChordEvents:()=>({
+   piano:[{pitches:[60,64,67],startBeat:0,durationBeats:2,velocity:.7}],
+   guitar:[{pitches:[67],startBeat:1,durationBeats:1,velocity:.6}]
+  }),
+  arrangementDrumNotesFromSections:()=>[{pitch:36,startBeat:0,durationBeats:.2,vel:90}]
+ };
+ context.globalThis=context;
+ new Script(html.slice(start,end)+";globalThis.__buildSnapshot=buildArrangementTrackSnapshot;").runInNewContext(context);
+ const project={chords:[{chord:"C",startBeat:0,beats:4}],melody:{notes:[{pitch:60,startBeat:0,durationBeats:.5,vel:90}]}};
+ const snapshot=context.__buildSnapshot(project,"A",[]);
+ for(const name of ["melody","piano","guitar","bass","strings","drums"]){
+  assert.ok(snapshot.tracks[name].notes.length>0,name+" should have notes");
+ }
+ assert.equal(snapshot.tracks.melody.notes[0].pitch,60);
+ assert.equal(snapshot.tracks.bass.notes[0].pitch,36);
+});
