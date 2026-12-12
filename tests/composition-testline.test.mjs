@@ -701,31 +701,31 @@ test("TL-53 returning from BEAT//LAB transfers the edited project and round-trip
 
 test("TL-54 Composition Canvas preserves all instrument tracks across return and resume", async () => {
   const html=await readFile(canvasPath,"utf8");
-  assert.match(html,/id="beatlab-return-banner"/);
+  assert.ok(html.includes('id="beatlab-return-banner"'));
 
   const restoreStart=html.indexOf("function restoreBeatLabProject(project)");
   const resumeStart=html.indexOf("function resumeBeatLabWork()",restoreStart);
   assert.ok(restoreStart>=0&&resumeStart>restoreStart);
   const restore=html.slice(restoreStart,resumeStart);
-  assert.match(restore,/window\\.__lastDrumProject=/);
-  assert.match(restore,/roundTripBaseline:project\\.roundTripBaseline/);
-  assert.match(restore,/strings:project\\.strings\\|\\|\\{notes:\\[\\]\\}/);
-  assert.match(restore,/returnBanner\\.style\\.display='block'/);
+  assert.ok(restore.includes("window.__lastDrumProject="));
+  assert.ok(restore.includes("roundTripBaseline:project.roundTripBaseline"));
+  assert.ok(restore.includes("strings:project.strings||{notes:[]}"));
+  assert.ok(restore.includes("returnBanner.style.display='block'"));
 
   const resumeEnd=html.indexOf("\\nfunction sendToSheet",resumeStart);
   assert.ok(resumeEnd>resumeStart);
   const resume=html.slice(resumeStart,resumeEnd);
   for(const field of ["drums","melody","arrangement","rhythmVariations","testMode","roundTripBaseline"]) {
-    assert.match(resume,new RegExp("project\\\\."+field+"="));
+    assert.ok(resume.includes("project."+field+"="), "resume must transfer "+field);
   }
-  assert.match(resume,/project\\.strings=saved\\.strings/);
-  assert.match(resume,/beat-lab\\.html#import=/);
+  assert.ok(resume.includes("project.strings=saved.strings"));
+  assert.ok(resume.includes("beat-lab.html#import="));
 
   const sendStart=html.indexOf("function sendToBeatLab()");
   const sendEnd=html.indexOf("\\nfunction normalizeCompositionValue",sendStart);
   assert.ok(sendStart>=0&&sendEnd>sendStart);
   const send=html.slice(sendStart,sendEnd);
-  assert.match(send,/project\\.strings=window\\.__lastDrumProject\\?\\.strings\\|\\|incoming\\.strings/);
+  assert.ok(send.includes("project.strings=window.__lastDrumProject?.strings||incoming.strings"));
 });
 
 test("TL-55 melody-aware rhythm context summarizes note positions, duration, density and rests", async () => {
