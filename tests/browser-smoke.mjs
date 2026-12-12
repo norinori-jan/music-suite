@@ -295,7 +295,13 @@ try {
   assert.ok(individualAuditions.every(result => result.status === "resolved"), "all six individual audition actions must resolve");
   const individualStopReport = await page.evaluate(async () => {
     const loaded = await loadDrumSampleKit();
-    if (!loaded || !drumSamplesReady) throw new Error("CC0 drum samples must load before the stop test");
+    if (!loaded || !drumSamplesReady) return {
+      setupFailed: true, loaded, drumSamplesReady,
+      diagnostics: window.__drumSampleKitDiagnostics || null,
+      audio: getAudioContextDiagnostics(),
+      format: document.getElementById("drum-sample-format")?.value || null,
+      status: document.getElementById("audio-diagnostic-status")?.textContent || null
+    };
     const proto = AudioBufferSourceNode.prototype;
     const originalStart = proto.start;
     const originalStop = proto.stop;
@@ -327,6 +333,7 @@ try {
       MusicSuiteTrackEditor.stopPreview();
     }
   });
+  assert.equal(individualStopReport.setupFailed, undefined, "CC0 sample setup diagnostics: " + JSON.stringify(individualStopReport));
   assert.ok(individualStopReport.sampleStartsBeforeStop > 0, "individual drum audition must start decoded CC0 sample sources");
   assert.ok(individualStopReport.drumSampleStops > 0, "individual stop must stop active decoded drum sample sources");
   assert.ok(individualStopReport.synthDisposals > 0, "individual stop must dispose active synth voices");
