@@ -588,6 +588,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 
 </div><!-- /views -->
 
+<script src="standalone-arrangement-generator.js"></script>
 <script src="strings-arrangement-engine.js"></script>
 <script>
 'use strict';
@@ -622,6 +623,7 @@ const APP={
 
 // Imported timeline drums remain authoritative until the user edits the sequencer.
 let drumPatternEdited=false;
+let beatLabReceivedImport=false;
 
 const VEL_LEVELS=[1,0.85,0.65,0.4]; // tap cycles: off->full->med->soft->off
 
@@ -2952,6 +2954,7 @@ function checkIncomingImport(){
   try{
     const json=decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
     const data=JSON.parse(json);
+    beatLabReceivedImport=true;
     const report=validateCompositionTimeline(data);
     if(!report.ok)throw new Error('受信データの時間軸検査に失敗：'+report.errors.join(' / '));
     const importedMelody=Array.isArray(data.melody?.notes)?data.melody.notes:[];
@@ -3047,6 +3050,9 @@ document.addEventListener('keydown',e=>{
   applyLibraryPatternSilent(LIBRARY['J-Pop / Rock'][0]);
   renderStepGrid();
   checkIncomingImport();
+  if(!window.__compositionBaseProject&&!beatLabReceivedImport){
+    window.__compositionBaseProject=window.MusicSuiteStandaloneArrangementGenerator.generate({bars:APP.bars,timeSig:APP.timeSig,key:'C'});
+  }
   setStatus('ok','BEAT//LAB 起動完了 — 6楽器を同時編集。ドラムはDRUM STEPでも編集できます');
   renderRhythmVariationSelect();
   renderArrangementEffects();
