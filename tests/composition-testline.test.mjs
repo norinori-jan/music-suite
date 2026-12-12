@@ -712,7 +712,7 @@ test("TL-54 Composition Canvas preserves all instrument tracks across return and
   assert.ok(restore.includes("strings:project.strings||{notes:[]}"));
   assert.ok(restore.includes("returnBanner.style.display='block'"));
 
-  const resumeEnd=html.indexOf("\\nfunction sendToSheet",resumeStart);
+  const resumeEnd=html.indexOf("\nfunction sendToSheet",resumeStart);
   assert.ok(resumeEnd>resumeStart);
   const resume=html.slice(resumeStart,resumeEnd);
   for(const field of ["drums","melody","arrangement","rhythmVariations","testMode","roundTripBaseline"]) {
@@ -722,7 +722,7 @@ test("TL-54 Composition Canvas preserves all instrument tracks across return and
   assert.ok(resume.includes("beat-lab.html#import="));
 
   const sendStart=html.indexOf("function sendToBeatLab()");
-  const sendEnd=html.indexOf("\\nfunction normalizeCompositionValue",sendStart);
+  const sendEnd=html.indexOf("\nfunction normalizeCompositionValue",sendStart);
   assert.ok(sendStart>=0&&sendEnd>sendStart);
   const send=html.slice(sendStart,sendEnd);
   assert.ok(send.includes("project.strings=window.__lastDrumProject?.strings||incoming.strings"));
