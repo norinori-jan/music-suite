@@ -40,3 +40,5 @@ jobs:
         run: node tests/lyric-canvas-browser.mjs
       - name: Run six-track Canvas round-trip browser test
         run: node tests/six-track-canvas-roundtrip.mjs
+      - name: Run six-instrument preview stop browser test
+        run: node tests/instrument-preview-stop-browser.mjs
