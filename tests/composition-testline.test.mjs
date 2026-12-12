@@ -171,7 +171,7 @@ test("TL-20 six instrument edits are reported while composition structure remain
   const start=html.indexOf("function normalizeCompositionValue");
   const end=html.indexOf("function midiToNoteName",start);
   assert.ok(start>=0&&end>start);
-  const helpers=new Function(html.slice(start,end)+"\\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
+  const helpers=new Function(html.slice(start,end)+"\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
   const trackNames=["melody","piano","guitar","bass","strings","drums"];
   const arrangements={};
   for(const variant of ["A","B","C"]){
@@ -209,7 +209,7 @@ test("TL-20b six-track comparison protects lyrics, assignments, chords and timel
   const html=await readFile(canvasPath,"utf8");
   const start=html.indexOf("function normalizeCompositionValue");
   const end=html.indexOf("function midiToNoteName",start);
-  const helpers=new Function(html.slice(start,end)+"\\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
+  const helpers=new Function(html.slice(start,end)+"\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
   const base={bpm:100,timeSig:4,bars:8,div:16,activeArrangement:"A",
     melody:{notes:[{id:"m1",pitch:60,startBeat:0,durationBeats:1,lyricId:"l1"}]},
     lyricProject:{projectId:"p1",notes:[{id:"m1",lyricId:"l1",lyric:"hello",role:"A",section:"Verse"}]},
