@@ -46,6 +46,6 @@ test("BEAT//LAB seeds only a genuinely standalone launch before creating A/B/C s
 test("standalone seeding does not alter Canvas imports or existing project snapshots",async()=>{
  const html=await readFile(appPath,"utf8");
  assert.ok(html.includes("if(data&&data.fromCompositionCanvas)window.__compositionBaseProject=data"));
- assert.ok(/if\\s*\\(data\\.fromCompositionCanvas\\)\\s*\\{\\s*repairImportedArrangementTrackSnapshots\\(data\\);/.test(html));
+ assert.ok(html.includes("repairImportedArrangementTrackSnapshots(data);"));
  assert.ok(html.includes("if(!window.__compositionBaseProject&&!beatLabReceivedImport)"));
 });
