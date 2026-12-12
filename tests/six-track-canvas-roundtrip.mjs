@@ -35,6 +35,17 @@ try{
    sections:project.lyrics.sections,
    notes:[{id:"mel-001",lyricId:"lyric-intro",lyric:"夜明け前",role:"A",section:"Intro",phraseIndex:0,phraseId:"phrase-000"}]
   };
+  const trackNames=["melody","piano","guitar","bass","strings","drums"];
+  project.arrangements=Object.fromEntries(["A","B","C"].map((variant,index)=>{
+   const tracks={};
+   trackNames.forEach((track,trackIndex)=>{
+    let notes=[];
+    if(track==="melody")notes=structuredClone(project.melody.notes);
+    else if(track!=="drums")notes=[{id:variant+"-"+track+"-001",pitch:track==="bass"?36:60+index+trackIndex,startBeat:index*4+trackIndex,durationBeats:0.5,vel:88}];
+    tracks[track]={notes};
+   });
+   return [variant,{version:1,id:variant,label:variant,tracks,sections:project.arrangement?.sections||[]}];
+  }));
   await route.fulfill({response,body:JSON.stringify(project)});
  });
  await page.goto("http://127.0.0.1:4175/apps/composition-canvas.html",{waitUntil:"domcontentloaded"});
