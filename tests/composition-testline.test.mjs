@@ -166,54 +166,68 @@ test("TL-19 JSON export stores a normalized baseline and import compares restore
   assert.ok(helpers.compareJSONRoundTripSnapshot(baseline,changedChord).errors.includes("chords がJSON保存前と一致しません"));
 });
 
-test("TL-20 BEAT//LAB drum edits are allowed but composition data remains unchanged", async () => {
-  const html = await readFile(canvasPath, "utf8");
-  const start = html.indexOf("function normalizeCompositionValue");
-  const end = html.indexOf("function midiToNoteName", start);
-  assert.ok(start >= 0 && end > start);
-  const helpers = new Function(html.slice(start,end) + "\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
-  const project = {
-    bpm:100,timeSig:4,bars:8,div:16,lyrics:"Verse line",
-    sections:[{id:"verse",startBar:1,endBar:8,text:"Verse line"}],
-    melody:{notes:[{id:"n1",pitch:60,startBeat:0,durationBeats:1,lyricId:"l1"}]},
-    lyricProject:{projectId:"p1",notes:[{id:"n1",lyricId:"l1",lyric:"hello",role:"A",section:"Verse"}]},
-    chords:[{id:"c1",bar:1,chord:"C"}],
-    drums:{notes:[{pitch:36,startBeat:0,durationBeats:.25,vel:80}]}
-  };
-  const baseline = helpers.createCompositionSnapshot(project);
-  const editedDrums = structuredClone(project);
-  editedDrums.drums.notes[0].vel = 55;
-  assert.equal(helpers.compareCompositionSnapshot(baseline,editedDrums,{allowedChanges:["drums"]}).ok,true);
-  const changedMelody = structuredClone(editedDrums);
-  changedMelody.melody.notes[0].pitch = 62;
-  assert.ok(helpers.compareCompositionSnapshot(baseline,changedMelody,{allowedChanges:["drums"]}).errors.includes("melody が保存前と一致しません"));
-  const changedLyrics = structuredClone(editedDrums);
-  changedLyrics.lyrics = "Changed lyric";
-  assert.ok(helpers.compareCompositionSnapshot(baseline,changedLyrics,{allowedChanges:["drums"]}).errors.includes("lyrics が保存前と一致しません"));
-  const changedChord = structuredClone(editedDrums);
-  changedChord.chords[0].chord = "Am";
-  assert.ok(helpers.compareCompositionSnapshot(baseline,changedChord,{allowedChanges:["drums"]}).errors.includes("chords が保存前と一致しません"));
-  assert.match(html,/allowedChanges:\['drums','melody'\]/);
-});
-
-test("TL-20b six-track round trip allows melody edits but still protects lyrics and chords", async () => {
+test("TL-20 six instrument edits are reported while composition structure remains protected", async () => {
   const html=await readFile(canvasPath,"utf8");
-  assert.match(html,/allowedChanges:\['drums','melody'\]/);
   const start=html.indexOf("function normalizeCompositionValue");
   const end=html.indexOf("function midiToNoteName",start);
-  const helpers=new Function(html.slice(start,end)+"\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
-  const base={projectId:"p1",bpm:100,timeSig:4,bars:8,div:16,
+  assert.ok(start>=0&&end>start);
+  const helpers=new Function(html.slice(start,end)+"\\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
+  const trackNames=["melody","piano","guitar","bass","strings","drums"];
+  const arrangements={};
+  for(const variant of ["A","B","C"]){
+    arrangements[variant]={tracks:{}};
+    for(const track of trackNames){
+      arrangements[variant].tracks[track]={notes:variant==="C"&&track==="strings"?[]:[{id:variant+"-"+track,pitch:track==="bass"?36:60,startBeat:0,durationBeats:1,vel:80}]};
+    }
+  }
+  const base={bpm:100,timeSig:4,bars:8,div:16,activeArrangement:"A",
     melody:{notes:[{id:"m1",pitch:60,startBeat:0,durationBeats:1,lyricId:"l1"}]},
+    piano:{notes:arrangements.A.tracks.piano.notes},guitar:{notes:arrangements.A.tracks.guitar.notes},
+    bass:{notes:arrangements.A.tracks.bass.notes},strings:{notes:arrangements.A.tracks.strings.notes},
+    drums:{notes:arrangements.A.tracks.drums.notes},arrangements,
     lyricProject:{projectId:"p1",notes:[{id:"m1",lyricId:"l1",lyric:"hello",role:"A",section:"Verse"}]},
-    lyrics:"hello",chords:[{bar:1,chord:"C"}]};
+    lyrics:"hello",sections:[{id:"verse",text:"hello"}],chords:[{bar:1,chord:"C"}]};
   const baseline=helpers.createCompositionSnapshot(base);
   const edited=structuredClone(base);
-  edited.melody.notes[0].pitch=62;
-  assert.equal(helpers.compareCompositionSnapshot(baseline,edited,{allowedChanges:["drums","melody"]}).ok,true);
-  edited.lyrics="changed lyric";
-  assert.ok(helpers.compareCompositionSnapshot(baseline,edited,{allowedChanges:["drums","melody"]}).errors.includes("lyrics が保存前と一致しません"));
-  edited.lyrics="hello";edited.chords[0].chord="Am";
-  assert.ok(helpers.compareCompositionSnapshot(baseline,edited,{allowedChanges:["drums","melody"]}).errors.includes("chords が保存前と一致しません"));
+  edited.arrangements.A.tracks.strings.notes[0].pitch=67;
+  edited.arrangements.B.tracks.melody.notes[0].pitch=64;
+  edited.arrangements.C.tracks.piano.notes[0].pitch=65;
+  edited.arrangements.C.tracks.strings.notes=[];
+  edited.arrangements.A.tracks.drums.notes[0].vel=55;
+  const result=helpers.compareCompositionSnapshot(baseline,edited,{allowedChanges:["melody","instrumentTracks"]});
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.changedTracks,[
+    {variant:"A",track:"drums"},{variant:"A",track:"strings"},
+    {variant:"B",track:"melody"},{variant:"C",track:"piano"}
+  ]);
+  assert.deepEqual(result.changedVariants,["A","B","C"]);
+  assert.deepEqual(helpers.createCompositionSnapshot(edited).instrumentTracks.variants.C.strings,[]);
+  assert.match(html,/allowedChanges:\['melody','instrumentTracks'\]/);
+});
+
+test("TL-20b six-track comparison protects lyrics, assignments, chords and timeline", async () => {
+  const html=await readFile(canvasPath,"utf8");
+  const start=html.indexOf("function normalizeCompositionValue");
+  const end=html.indexOf("function midiToNoteName",start);
+  const helpers=new Function(html.slice(start,end)+"\\nreturn {createCompositionSnapshot,compareCompositionSnapshot};")();
+  const base={bpm:100,timeSig:4,bars:8,div:16,activeArrangement:"A",
+    melody:{notes:[{id:"m1",pitch:60,startBeat:0,durationBeats:1,lyricId:"l1"}]},
+    lyricProject:{projectId:"p1",notes:[{id:"m1",lyricId:"l1",lyric:"hello",role:"A",section:"Verse"}]},
+    lyrics:"hello",sections:[{id:"verse",text:"hello"}],chords:[{bar:1,chord:"C"}],
+    arrangements:{A:{tracks:{melody:{notes:[{id:"m1",pitch:60,startBeat:0,durationBeats:1,lyricId:"l1"}]}}}}};
+  const baseline=helpers.createCompositionSnapshot(base);
+  const allowedMelodyEdit=structuredClone(base);allowedMelodyEdit.melody.notes[0].pitch=62;
+  assert.equal(helpers.compareCompositionSnapshot(baseline,allowedMelodyEdit,{allowedChanges:["melody","instrumentTracks"]}).ok,true);
+  const changedLyricLink=structuredClone(allowedMelodyEdit);changedLyricLink.melody.notes[0].lyricId="other";
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedLyricLink,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("melodyLyricLinks が保存前と一致しません"));
+  const changedAssignments=structuredClone(base);changedAssignments.lyricProject.notes[0].lyric="changed";
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedAssignments,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("lyricAssignments が保存前と一致しません"));
+  const changedLyrics=structuredClone(base);changedLyrics.lyrics="changed lyric";
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedLyrics,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("lyrics が保存前と一致しません"));
+  const changedChord=structuredClone(base);changedChord.chords[0].chord="Am";
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedChord,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("chords が保存前と一致しません"));
+  const changedTimeline=structuredClone(base);changedTimeline.bpm=128;
+  assert.ok(helpers.compareCompositionSnapshot(baseline,changedTimeline,{allowedChanges:["melody","instrumentTracks"]}).errors.includes("timeline が保存前と一致しません"));
 });
 
 test("TL-21 JSON import retains chord progression from the saved project", async () => {
