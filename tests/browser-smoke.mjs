@@ -412,7 +412,7 @@ try {
     const switchedToB = APP.activeDrumVariant === "B";
     selectDrumCandidate("C");
     const switchedToC = APP.activeDrumVariant === "C";
-    return { source, bars: APP.bars, timeSig: APP.timeSig, counts, switchedToB, switchedToC };
+    return { source, bars: APP.bars, timeSig: APP.timeSig, counts, sourceMelodyCount: window.__compositionBaseProject?.melody?.notes?.length, sourceGeneratedMelodyCount: window.__compositionBaseProject?.generatedMusic?.melody?.length, sourceChordCount: window.__compositionBaseProject?.chords?.length, firstChord: window.__compositionBaseProject?.chords?.[0], rawAChords: getPlayableChordEvents(window.__compositionBaseProject, APP.bars, APP.timeSig, "A"), rawAMelody: window.__compositionBaseProject?.melody?.notes?.slice(0,8), switchedToB, switchedToC };
   });
   console.log("STANDALONE_DEBUG " + JSON.stringify(standaloneReport));
   assert.equal(standaloneReport.source, "beat-lab-standalone", "a no-import launch must seed standalone material");
