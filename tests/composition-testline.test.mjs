@@ -205,7 +205,7 @@ test("TL-20 six instrument edits are reported while composition structure remain
   ]);
   assert.deepEqual(result.changedVariants,["A","B","C"]);
   assert.deepEqual(helpers.createCompositionSnapshot(edited).instrumentTracks.variants.C.strings,[]);
-  assert.match(html,/allowedChanges:\['melody','instrumentTracks'\]/);
+  assert.match(html,/allowedChanges:\['instrumentTracks'\]/);
 });
 
 test("TL-20b six-track comparison protects lyrics, assignments, chords and timeline", async () => {
