@@ -1666,7 +1666,7 @@ function midiToNoteName(midi){
 function restoreBeatLabProject(project){
   if(!project||project.source!=='composition-canvas'||!project.fromBeatLab)return false;
   // BEAT//LAB edits all six instrument tracks intentionally; timeline, lyrics, lyric links, assignments and chords remain protected.
-  const comparison=compareCompositionSnapshot(project.roundTripBaseline,project,{allowedChanges:['melody','instrumentTracks']});
+  const comparison=compareCompositionSnapshot(project.roundTripBaseline,project,{allowedChanges:['instrumentTracks']});
   window.__incomingLyricProject=project.lyricProject||window.__incomingLyricProject||{};
   window.__lyricMusicSketch=project.generatedMusic||window.__incomingLyricProject.generatedMusic||null;
   restoreChordProgressionInput(window.__lyricMusicSketch);
