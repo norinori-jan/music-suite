@@ -42,14 +42,17 @@ try{
   // The audio diagnostic panel is global and visible in every view.
   // Start Web Audio directly from its real browser click to satisfy autoplay policy.
   const sampleLoadButton=page.locator("#drum-sample-load-btn");
-  await page.locator("#audio-diagnostic-panel").scrollIntoViewIfNeeded();
-  const panelState=await sampleLoadButton.evaluate(el=>({
-   display:getComputedStyle(el).display,
-   visibility:getComputedStyle(el).visibility,
-   rect:(()=>{const r=el.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height}})(),
-   parentDisplay:getComputedStyle(el.parentElement).display
-  }));
-  assert.ok(panelState.display!=="none"&&panelState.visibility!=="hidden"&&panelState.rect.width>0&&panelState.rect.height>0,
+  const panelState=await sampleLoadButton.evaluate(el=>{
+   const chain=[];
+   for(let node=el;node&&chain.length<8;node=node.parentElement){
+    const style=getComputedStyle(node),rect=node.getBoundingClientRect();
+    chain.push({tag:node.tagName,id:node.id,className:String(node.className||""),
+     display:style.display,visibility:style.visibility,opacity:style.opacity,
+     rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height}});
+   }
+   return {chain,bodyClass:document.body.className,readyState:document.readyState};
+  });
+  assert.ok(panelState.chain.every(item=>item.display!=="none"&&item.visibility!=="hidden"&&item.rect.width>0&&item.rect.height>0),
    "Drum sample loader must be visible in BEAT//LAB: "+JSON.stringify(panelState));
   await sampleLoadButton.click();
   await page.waitForFunction(()=>{
