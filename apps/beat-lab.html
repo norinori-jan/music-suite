@@ -1414,7 +1414,7 @@ function unloadDrumSampleKit(){
 }
 async function loadDrumSampleKit(){
   if(drumSamplesLoading){drumSampleStatus('ドラム音源を読み込み中です');return false;}
-  const context=getRawAudioContext();
+  let context=null;
   const format=document.getElementById('drum-sample-format')?.value==='ogg'?'ogg':'wav';
   const button=document.getElementById('drum-sample-load-btn');
   drumSamplesLoading=true;drumSamplesReady=false;drumSampleBuffers.clear();
@@ -1437,6 +1437,7 @@ async function loadDrumSampleKit(){
     }
   };
   try{
+    context=getRawAudioContext();
     if(!context)throw new Error('AudioContext unavailable');
     await Tone.start();
     await Promise.all([worker(),worker(),worker()]);
