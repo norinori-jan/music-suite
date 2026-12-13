@@ -62,10 +62,17 @@ try{
  assert.equal(new Set(generated.variants.map(v=>v.signature)).size,4,"A/B/C/D must have distinct melody contours");
  assert.equal(await page.evaluate(()=>selectMelodyVariant("D")),true);
  await page.waitForFunction(()=>window.__lyricMusicSketch?.selectedMelodyVariant==="D");
- await Promise.all([
-  page.waitForURL(url=>url.pathname.endsWith("/apps/beat-lab.html"),{timeout:20000}),
-  page.locator('button[onclick="sendToBeatLab()"]').click()
- ]);
+ await page.locator('button[onclick="sendToBeatLab()"]').click();
+ await page.waitForTimeout(500);
+ const handoff=await page.evaluate(()=>({
+  href:location.href,
+  selected:window.__lyricMusicSketch?.selectedMelodyVariant||null,
+  sourceMatches:window.__lyricMusicSketch?.sourceLyrics===lyricTextRead(),
+  lastNotes:state.lastNotes?.length||0,
+  toast:document.getElementById("toast")?.textContent||"",
+  result:document.getElementById("lyric-music-result")?.textContent||""
+ }));
+ assert.ok(handoff.href.includes("/apps/beat-lab.html"),"Composition Canvas did not hand off the generated D melody: "+JSON.stringify(handoff));
  await page.waitForFunction(()=>window.__compositionBaseProject?.generatedMusic?.selectedMelodyVariant==="D"&&window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length===6&&APP.arrangements?.A?.tracks?.melody?.notes?.length>0,null,{timeout:20000});
  const ensemble=await page.evaluate(()=>{
   const ids=["melody","piano","guitar","bass","strings","drums"];
