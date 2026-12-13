@@ -310,8 +310,10 @@ body{padding-bottom:env(safe-area-inset-bottom)}
   <label style="display:flex;align-items:center;gap:5px">音量 <input id="piano-volume" type="range" min="0" max="100" value="45" style="width:70px"></label>
   <label style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="guitar-enabled" checked> 🎸 ギター</label>
   <label style="display:flex;align-items:center;gap:5px">音量 <input id="guitar-volume" type="range" min="0" max="100" value="35" style="width:70px"></label>
+  <label style="display:flex;align-items:center;gap:5px">音色 <select id="guitar-tone-select" aria-label="ギター音色"><option value="acoustic">アコースティック</option><option value="electric">エレキ</option></select></label>
   <label style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="strings-enabled" checked> 🎻 ストリングス</label>
   <label style="display:flex;align-items:center;gap:5px">音量 <input id="strings-volume" type="range" min="0" max="100" value="32" style="width:70px"></label>
+  <label style="display:flex;align-items:center;gap:5px">音色 <select id="strings-tone-select" aria-label="ストリングス音色"><option value="ensemble">オーケストラ</option><option value="soft">ソフトパッド</option><option value="warm">ウォーム</option></select></label>
   <label style="display:flex;align-items:center;gap:5px">🥁 ドラム音量 <input id="drum-volume" type="range" min="0" max="100" value="72" style="width:70px"></label>
   <span id="mix-status" style="color:var(--mu)">メロディ・ピアノ・ギター・ベース・ストリングス・ドラムを同時に試聴できます</span><span id="arrangement-mix-status" style="color:var(--acc);font-weight:700">A MIX · BALANCED</span>
   <button class="btn" type="button" onclick="resetMixVolumes()">音量を基準値に戻す</button>
@@ -1237,15 +1239,47 @@ function getStringsBus(){
   }
   return stringsBus;
 }
+const STRINGS_TONE_PRESETS={
+  ensemble:{oscillator:'sawtooth',attack:.24,decay:.38,sustain:.72,release:1.65,volume:-17},
+  soft:{oscillator:'triangle',attack:.48,decay:.55,sustain:.82,release:2.1,volume:-14},
+  warm:{oscillator:'sine',attack:.32,decay:.44,sustain:.76,release:1.8,volume:-13}
+};
+function selectedGuitarTone(){
+  const value=document.getElementById('guitar-tone-select')?.value;
+  return value==='electric'?'electric':'acoustic';
+}
+function applyStringsTone(value){
+  const key=STRINGS_TONE_PRESETS[value]?value:'ensemble',preset=STRINGS_TONE_PRESETS[key];
+  try{localStorage.setItem('musicSuite.guitarTone',selectedGuitarTone());localStorage.setItem('musicSuite.stringsTone',key);}catch(error){}
+  if(stringsSynth){
+    stringsSynth.set({oscillator:{type:preset.oscillator},envelope:{attack:preset.attack,decay:preset.decay,sustain:preset.sustain,release:preset.release}});
+    stringsSynth.volume.value=preset.volume;
+  }
+  const select=document.getElementById('strings-tone-select');
+  if(select&&select.value!==key)select.value=key;
+  return key;
+}
 function getStringsSynth(){
   if(!stringsSynth){
+    const key=(()=>{try{return localStorage.getItem('musicSuite.stringsTone')||'ensemble';}catch(error){return 'ensemble';}})();
+    const preset=STRINGS_TONE_PRESETS[ key ]||STRINGS_TONE_PRESETS.ensemble;
     stringsSynth=new Tone.PolySynth(Tone.Synth,{
-      oscillator:{type:'sawtooth'},
-      envelope:{attack:.24,decay:.38,sustain:.72,release:1.65}
+      oscillator:{type:preset.oscillator},
+      envelope:{attack:preset.attack,decay:preset.decay,sustain:preset.sustain,release:preset.release}
     }).connect(getStringsBus());
-    stringsSynth.volume.value=-17;
+    stringsSynth.volume.value=preset.volume;
   }
   return stringsSynth;
+}
+function initializeInstrumentToneChoices(){
+  const guitar=document.getElementById('guitar-tone-select');
+  const strings=document.getElementById('strings-tone-select');
+  try{
+    if(guitar)guitar.value=localStorage.getItem('musicSuite.guitarTone')==='electric'?'electric':'acoustic';
+    if(strings)strings.value=STRINGS_TONE_PRESETS[localStorage.getItem('musicSuite.stringsTone')]?localStorage.getItem('musicSuite.stringsTone'):'ensemble';
+  }catch(error){}
+  guitar?.addEventListener('change',()=>{try{localStorage.setItem('musicSuite.guitarTone',selectedGuitarTone());}catch(error){}});
+  strings?.addEventListener('change',()=>applyStringsTone(strings.value));
 }
 function getPianoSynth(){if(!pianoSynth){pianoSynth=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'triangle8'},envelope:{attack:.006,decay:.34,sustain:.12,release:.78}}).connect(getPianoBus());pianoSynth.volume.value=-9;}return pianoSynth;}
 function getPianoSampler(){
@@ -1286,7 +1320,7 @@ function getElectricGuitarSynth(){
   return electricGuitarSynth;
 }
 function playGuitarEvent(event,when,bpm){
-  const instrument=event.instrument||'acoustic',notes=event.pitches.map(p=>Tone.Frequency(p,'midi').toNote()),velocity=Math.max(.04,Math.min(1,Number(event.velocity)||.62));
+  const instrument=event.instrument||selectedGuitarTone(),notes=event.pitches.map(p=>Tone.Frequency(p,'midi').toNote()),velocity=Math.max(.04,Math.min(1,Number(event.velocity)||.62));
   const duration=Math.max(.09,(Number(event.durationBeats)||.35)*60/bpm*.82);
   if(instrument==='electric'){
     const sampler=getElectricGuitarSampler();
@@ -3060,6 +3094,7 @@ document.addEventListener('keydown',e=>{
 // BOOT
 // ════════════════════════════════════════════════════════
 (function boot(){
+  initializeInstrumentToneChoices();
   // load default pattern (8-beat basic)
   applyLibraryPatternSilent(LIBRARY['J-Pop / Rock'][0]);
   renderStepGrid();
