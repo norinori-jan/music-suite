@@ -63,10 +63,10 @@ try{
  assert.equal(await page.evaluate(()=>selectMelodyVariant("D")),true);
  await page.waitForFunction(()=>window.__lyricMusicSketch?.selectedMelodyVariant==="D");
  await Promise.all([
-  page.waitForURL(url=>url.pathname.endsWith("/apps/beat-lab.html")&&!url.hash.includes("import="),{timeout:20000}),
+  page.waitForURL(url=>url.pathname.endsWith("/apps/beat-lab.html"),{timeout:20000}),
   page.locator('button[onclick="sendToBeatLab()"]').click()
  ]);
- await page.waitForFunction(()=>window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length===6&&APP.arrangements?.A?.tracks?.melody?.notes?.length>0,null,{timeout:20000});
+ await page.waitForFunction(()=>window.__compositionBaseProject?.generatedMusic?.selectedMelodyVariant==="D"&&window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length===6&&APP.arrangements?.A?.tracks?.melody?.notes?.length>0,null,{timeout:20000});
  const ensemble=await page.evaluate(()=>{
   const ids=["melody","piano","guitar","bass","strings","drums"];
   const variants=["A","B","C"].map(variant=>{
