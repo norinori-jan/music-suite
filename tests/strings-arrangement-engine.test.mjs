@@ -19,7 +19,7 @@ test("legacy chord events without pitch-class metadata retain fallback", () => {
 
 test("BEAT//LAB separates full harmony from melody-filtered piano voicings", async () => {
   const html = await readFile(new URL("apps/beat-lab.html", root), "utf8");
-  assert.match(html, /pitches\.rootPitchClass=rootPitchClass/);
+  assert.match(html, /function chordSymbolPitchClasses/);
   assert.match(html, /harmony\.push\(\{/);
   assert.match(html, /return \{\.\.\.playable,harmony\}/);
   assert.match(html, /:chords\.harmony/);
