@@ -72,7 +72,7 @@ try{
    href:location.href,
    selected:window.__lyricMusicSketch?.selectedMelodyVariant||null,
    sourceLyrics:window.__lyricMusicSketch?.sourceLyrics||"",
-   lastNotes:state.lastNotes?.length||0,
+   
    toast:document.getElementById("toast")?.textContent||"",
    result:document.getElementById("lyric-music-result")?.textContent||"",
    buttonOnclick:button?.getAttribute("onclick"),
