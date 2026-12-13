@@ -2013,7 +2013,8 @@ function repairImportedArrangementTrackSnapshots(project){
     // melodic instrument while retaining a populated drum arrangement.
     // Treat that all-empty snapshot as an incomplete legacy snapshot and
     // restore generated tracks from the authoritative composition project.
-    const hasAnySavedInstrumentNotes=trackNames.some(name=>
+    const accompanimentTrackNames=['piano','guitar','bass','strings'];
+    const hasAnySavedInstrumentNotes=accompanimentTrackNames.some(name=>
       Array.isArray(current.tracks[name]?.notes)&&current.tracks[name].notes.length>0
     );
     trackNames.forEach(name=>{
