@@ -88,6 +88,19 @@ try{
  const handoffAfter=await page.evaluate(()=>({href:location.href,errors:window.__fullSongErrors||[]}));
  assert.ok(handoffAfter.href.includes("/apps/beat-lab.html"),"Composition Canvas did not hand off the generated D melody: "+JSON.stringify({handoff,handoffAfter}));
  await page.waitForFunction(()=>window.__compositionBaseProject?.generatedMusic?.selectedMelodyVariant==="D"&&window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length===6&&APP.arrangements?.A?.tracks?.melody?.notes?.length>0,null,{timeout:20000});
+ const legacyRepair=await page.evaluate(()=>{
+  const project=window.__compositionBaseProject;
+  const before=Object.fromEntries(["A","B","C"].map(id=>[id,Object.fromEntries(["piano","guitar","bass","strings"].map(track=>[track,APP.arrangements?.[id]?.tracks?.[track]?.notes?.length||0]))]));
+  ["A","B","C"].forEach(id=>["piano","guitar","bass","strings"].forEach(track=>{
+   APP.arrangements[id].tracks[track]={notes:[]};
+  }));
+  repairImportedArrangementTrackSnapshots(project);
+  const after=Object.fromEntries(["A","B","C"].map(id=>[id,Object.fromEntries(["piano","guitar","bass","strings"].map(track=>[track,APP.arrangements?.[id]?.tracks?.[track]?.notes?.length||0]))]));
+  return {before,after};
+ });
+ for(const id of ["A","B","C"])for(const track of ["piano","guitar","bass","strings"]){
+  assert.ok(legacyRepair.after[id][track]>0,"legacy empty snapshot must restore "+id+" "+track+": "+JSON.stringify(legacyRepair));
+ }
  const ensemble=await page.evaluate(()=>{
   const ids=["melody","piano","guitar","bass","strings","drums"];
   const variants=["A","B","C"].map(variant=>{
