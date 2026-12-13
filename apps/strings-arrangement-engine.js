@@ -147,9 +147,15 @@
       const bar = Math.floor(event.startBeat / beatsPerBar) + 1;
       const role = sectionForBar(bar, structure);
       const pitches = event.pitches;
-      const root = pitches[0];
-      const third = pitches[1] ?? root + 4;
-      const fifth = pitches[2] ?? root + 7;
+      const pitchClass = pitch => ((Number(pitch) % 12) + 12) % 12;
+      const selectTone = (target, fallback) => {
+        if (!Number.isInteger(Number(target))) return fallback;
+        const match = pitches.filter(pitch => pitchClass(pitch) === Number(target));
+        return match.length ? match.sort((a, b) => Math.abs(a - 64) - Math.abs(b - 64))[0] : fallback;
+      };
+      const root = selectTone(event.rootPitchClass, pitches[0]);
+      const third = selectTone(event.thirdPitchClass, pitches[1] ?? root + 4);
+      const fifth = selectTone(event.fifthPitchClass, pitches[2] ?? root + 7);
       const durationRatio = id === "B" ? .98 : id === "C" ? .82 : .90;
       const gain = sectionGain(role, id);
 
