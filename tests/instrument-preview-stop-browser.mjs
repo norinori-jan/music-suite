@@ -42,6 +42,12 @@ try{
   // The audio diagnostic panel is global and visible in every view.
   // Start Web Audio directly from its real browser click to satisfy autoplay policy.
   const sampleLoadButton=page.locator("#drum-sample-load-btn");
+  const audioTools=page.locator("details#audio-tools");
+  if(await audioTools.count()){
+   if(!(await audioTools.evaluate(el=>el.open))){
+    await audioTools.locator(":scope > summary").click();
+   }
+  }
   const panelState=await sampleLoadButton.evaluate(el=>{
    const chain=[];
    for(let node=el;node&&chain.length<8;node=node.parentElement){
