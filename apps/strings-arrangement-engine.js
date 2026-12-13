@@ -104,13 +104,22 @@
     const notes = [];
     const previous = { cello: null, viola: null, violin: null };
 
+    let eventVoices = {};
     const add = (voice, pitch, event, role, gain, durationRatio, velocity) => {
       const ranges = {
         cello: [40, 59],
         viola: [52, 72],
         violin: [64, 88]
       };
-      const [low, high] = ranges[voice];
+      let [low, high] = ranges[voice];
+      // Keep the inner voices in order instead of allowing octave choices
+      // to make viola cross cello or violin collapse into viola.
+      if (voice === "viola" && Number.isFinite(eventVoices.cello)) {
+        low = Math.max(low, eventVoices.cello + 3);
+      }
+      if (voice === "violin" && Number.isFinite(eventVoices.viola)) {
+        low = Math.max(low, eventVoices.viola + 3);
+      }
       let fitted = fitPitch(pitch, low, high, previous[voice]);
 
       if (voice === "violin") {
@@ -149,6 +158,7 @@
         variant: id
       });
       previous[voice] = fitted;
+      eventVoices[voice] = fitted;
     };
 
     source.forEach((event, index) => {
@@ -162,6 +172,7 @@
       }
       const bar = Math.floor(event.startBeat / beatsPerBar) + 1;
       const role = sectionForBar(bar, structure);
+      eventVoices = {};
       const pitches = event.pitches;
       const pitchClass = pitch => ((Number(pitch) % 12) + 12) % 12;
       const selectTone = (target, fallback) => {
