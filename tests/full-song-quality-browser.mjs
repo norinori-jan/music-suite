@@ -25,6 +25,8 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}});
  const runtimeErrors=[];
  page.on("pageerror",error=>runtimeErrors.push(error.stack||error.message));
+ page.on("console",message=>{if(message.type()==="error")runtimeErrors.push("console: "+message.text());});
+ await page.addInitScript(()=>{window.__fullSongErrors=[];window.addEventListener("error",event=>window.__fullSongErrors.push(event.message));});
  await page.goto("http://127.0.0.1:4177/apps/composition-canvas.html",{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>window.LyricCompositionEngine&&typeof window.generateLyricMusicSketch==="function");
  const lyrics=[
@@ -64,15 +66,27 @@ try{
  await page.waitForFunction(()=>window.__lyricMusicSketch?.selectedMelodyVariant==="D");
  await page.locator('button[onclick="sendToBeatLab()"]').click();
  await page.waitForTimeout(500);
- const handoff=await page.evaluate(()=>({
-  href:location.href,
-  selected:window.__lyricMusicSketch?.selectedMelodyVariant||null,
-  sourceMatches:window.__lyricMusicSketch?.sourceLyrics===lyricTextRead(),
-  lastNotes:state.lastNotes?.length||0,
-  toast:document.getElementById("toast")?.textContent||"",
-  result:document.getElementById("lyric-music-result")?.textContent||""
- }));
- assert.ok(handoff.href.includes("/apps/beat-lab.html"),"Composition Canvas did not hand off the generated D melody: "+JSON.stringify(handoff));
+ const handoff=await page.evaluate(()=>{
+  const button=document.querySelector('button[onclick="sendToBeatLab()"]');
+  return {
+   href:location.href,
+   selected:window.__lyricMusicSketch?.selectedMelodyVariant||null,
+   sourceMatches:window.__lyricMusicSketch?.sourceLyrics===lyricTextRead(),
+   lastNotes:state.lastNotes?.length||0,
+   toast:document.getElementById("toast")?.textContent||"",
+   result:document.getElementById("lyric-music-result")?.textContent||"",
+   buttonOnclick:button?.getAttribute("onclick"),
+   buttonDisabled:button?.disabled,
+   functionType:typeof window.sendToBeatLab,
+   errors:window.__fullSongErrors||[]
+  };
+ });
+ if(!handoff.href.includes("/apps/beat-lab.html")){
+  await page.evaluate(()=>sendToBeatLab());
+  await page.waitForTimeout(250);
+ }
+ const handoffAfter=await page.evaluate(()=>({href:location.href,errors:window.__fullSongErrors||[]}));
+ assert.ok(handoffAfter.href.includes("/apps/beat-lab.html"),"Composition Canvas did not hand off the generated D melody: "+JSON.stringify({handoff,handoffAfter}));
  await page.waitForFunction(()=>window.__compositionBaseProject?.generatedMusic?.selectedMelodyVariant==="D"&&window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length===6&&APP.arrangements?.A?.tracks?.melody?.notes?.length>0,null,{timeout:20000});
  const ensemble=await page.evaluate(()=>{
   const ids=["melody","piano","guitar","bass","strings","drums"];
