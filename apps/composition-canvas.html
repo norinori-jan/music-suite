@@ -1563,6 +1563,7 @@ async function openStandardTestSongInBeatLab(){
 }
 
 function sendToBeatLab(){
+  const saved=window.__lastDrumProject||{};
   if(!state.lastNotes||!state.lastNotes.length){
     showToast('先にメロディ候補を生成するか、音符カードを読み込んでください');
     return;
