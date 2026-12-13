@@ -102,6 +102,10 @@ try{
    const chord=harmony.find(event=>Math.abs(Number(event.startBeat)-Number(note.startBeat))<.001);
    return !chord||!chord.pitches.some(pitch=>pitchClass(pitch)===pitchClass(note.pitch));
   });
+  const stringsCrossChord=strings.filter(note=>{
+   const nextChord=harmony.find(event=>Number(event.startBeat)>Number(note.startBeat)+.001);
+   return nextChord&&Number(note.startBeat)+Number(note.durationBeats??note.length??0)>Number(nextChord.startBeat)+.001;
+  });
   applyArrangementMix("A",{ensure:true,immediate:true});
   const buses={melody:melodyBus,piano:pianoBus,guitar:guitarBus,bass:bassBus,strings:stringsBus,drums:drumBus};
   return new Promise(resolve=>setTimeout(()=>{
@@ -115,6 +119,7 @@ try{
    bars:APP.bars,bpm:Number(document.getElementById("bpm-sl")?.value),
    variants,stringsNotes:strings.length,harmonyEvents:harmony.length,
    stringsOutsideChord:stringsOutsideChord.slice(0,12).map(n=>({pitch:n.pitch,startBeat:n.startBeat,voice:n.voice})),
+   stringsCrossChord:stringsCrossChord.slice(0,12).map(n=>({pitch:n.pitch,startBeat:n.startBeat,durationBeats:n.durationBeats,voice:n.voice})),
     mix
    });
   },80));
@@ -129,6 +134,7 @@ try{
  }
  assert.ok(ensemble.harmonyEvents>0&&ensemble.stringsNotes>0);
  assert.deepEqual(ensemble.stringsOutsideChord,[],"strings must use chord tones at chord onsets");
+ assert.deepEqual(ensemble.stringsCrossChord,[],"strings must release before the next chord begins");
  const toneSwitch=await page.evaluate(()=>{
   const guitar=document.getElementById('guitar-tone-select');
   const strings=document.getElementById('strings-tone-select');
