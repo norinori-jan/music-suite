@@ -71,7 +71,7 @@ try{
   return {
    href:location.href,
    selected:window.__lyricMusicSketch?.selectedMelodyVariant||null,
-   sourceMatches:window.__lyricMusicSketch?.sourceLyrics===lyricTextRead(),
+   sourceLyrics:window.__lyricMusicSketch?.sourceLyrics||"",
    lastNotes:state.lastNotes?.length||0,
    toast:document.getElementById("toast")?.textContent||"",
    result:document.getElementById("lyric-music-result")?.textContent||"",
