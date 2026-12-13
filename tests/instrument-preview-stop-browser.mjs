@@ -42,7 +42,15 @@ try{
   // The audio diagnostic panel is global and visible in every view.
   // Start Web Audio directly from its real browser click to satisfy autoplay policy.
   const sampleLoadButton=page.locator("#drum-sample-load-btn");
-  await sampleLoadButton.waitFor({state:"visible",timeout:5000});
+  await page.locator("#audio-diagnostic-panel").scrollIntoViewIfNeeded();
+  const panelState=await sampleLoadButton.evaluate(el=>({
+   display:getComputedStyle(el).display,
+   visibility:getComputedStyle(el).visibility,
+   rect:(()=>{const r=el.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height}})(),
+   parentDisplay:getComputedStyle(el.parentElement).display
+  }));
+  assert.ok(panelState.display!=="none"&&panelState.visibility!=="hidden"&&panelState.rect.width>0&&panelState.rect.height>0,
+   "Drum sample loader must be visible in BEAT//LAB: "+JSON.stringify(panelState));
   await sampleLoadButton.click();
   await page.waitForFunction(()=>{
    const state=window.__drumSampleKitDiagnostics?.status;
