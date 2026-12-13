@@ -70,11 +70,17 @@ try{
   }));
   assert.ok(loaderStart.diagnostics,
    "Drum sample loader click did not enter loader: "+JSON.stringify(loaderStart));
-  await page.waitForFunction(()=>{
-   const state=window.__drumSampleKitDiagnostics?.status;
-   return state==="ready"||state==="error";
-  },null,{timeout:60000});
-  const sampleKit=await page.evaluate(()=>window.__drumSampleKitDiagnostics||null);
+  // Capture the actual loader stage after a bounded wait; avoid losing diagnostics
+  // behind a generic 60-second timeout when fetch/decode stalls.
+  await page.waitForTimeout(10000);
+  const sampleKit=await page.evaluate(()=>({
+   ...(window.__drumSampleKitDiagnostics||{}),
+   buttonDisabled:document.getElementById("drum-sample-load-btn")?.disabled,
+   statusText:document.getElementById("audio-diagnostic-status")?.textContent||"",
+   audioContextState:Tone.getContext()?.rawContext?.state||Tone.getContext()?._context?.state||"unknown"
+  }));
+  assert.ok(sampleKit.status==="ready"||sampleKit.status==="error",
+   "Drum sample loader did not finish: "+JSON.stringify(sampleKit));
   assert.ok(sampleKit&&sampleKit.status==="ready"&&!sampleKit.error&&sampleKit.loaded>=3,
    "CC0 drum samples must finish loading: "+JSON.stringify(sampleKit));
   await page.locator("#tab-tracks").click();
