@@ -34,6 +34,42 @@ test("strings release before the next chord even when source events overlap", ()
   }
 });
 
+test("strings keep cello viola and violin in separated vertical registers", () => {
+  const chords = Array.from({length:8}, (_, index) => {
+    const roots = [48,50,53,55,57,52,55,48];
+    const root = roots[index];
+    const quality = [4,3,4,4,3,4,4,4][index];
+    return {
+      startBeat:index*2,
+      durationBeats:2,
+      pitches:[root,root+quality,root+7],
+      rootPitchClass:root%12,
+      thirdPitchClass:(root+quality)%12,
+      fifthPitchClass:(root+7)%12
+    };
+  });
+  for (const variant of ["A","B","C"]) {
+    const notes=StringsEngine.generate({chords,bars:4,timeSig:4,variant});
+    const byStart=new Map();
+    for (const note of notes) {
+      const group=byStart.get(note.startBeat)||{};
+      group[note.voice]=group[note.voice]||[];
+      group[note.voice].push(note.pitch);
+      byStart.set(note.startBeat,group);
+    }
+    for (const [start,voices] of byStart) {
+      if (voices.cello?.length&&voices.viola?.length) {
+        assert.ok(Math.min(...voices.viola)>=Math.max(...voices.cello)+3,
+          variant+" viola crosses cello at beat "+start+": "+JSON.stringify(voices));
+      }
+      if (voices.viola?.length&&voices.violin?.length) {
+        assert.ok(Math.min(...voices.violin)>=Math.max(...voices.viola)+3,
+          variant+" violin crosses viola at beat "+start+": "+JSON.stringify(voices));
+      }
+    }
+  }
+});
+
 test("legacy chord events without pitch-class metadata retain fallback", () => {
   const notes = StringsEngine.generate({chords:[{startBeat:0,durationBeats:4,pitches:[60,64,67]}],bars:1,timeSig:4,variant:"A"});
   assert.deepEqual(notes.map(note => note.voice).sort(), ["cello","viola","violin"]);
