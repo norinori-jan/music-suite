@@ -39,11 +39,11 @@ try{
     return original?.(session);
    };
   });
-  // Start Web Audio from a real browser click so autoplay policy is satisfied.
-  // The sample-loader control lives in the STEP view; switch views before the real click.
-  await page.locator("#tab-step").click();
-  await page.locator("#audio-tools > summary").click();
-  await page.locator("#drum-sample-load-btn").click();
+  // The audio diagnostic panel is global and visible in every view.
+  // Start Web Audio directly from its real browser click to satisfy autoplay policy.
+  const sampleLoadButton=page.locator("#drum-sample-load-btn");
+  await sampleLoadButton.waitFor({state:"visible",timeout:5000});
+  await sampleLoadButton.click();
   await page.waitForFunction(()=>{
    const state=window.__drumSampleKitDiagnostics?.status;
    return state==="ready"||state==="error";
