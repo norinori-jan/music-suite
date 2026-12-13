@@ -1419,8 +1419,8 @@ async function loadDrumSampleKit(){
   const button=document.getElementById('drum-sample-load-btn');
   drumSamplesLoading=true;drumSamplesReady=false;drumSampleBuffers.clear();
   if(button)button.disabled=true;
-  let cursor=0,loaded=0;const failures=[];
-  const report=(status,error)=>{window.__drumSampleKitDiagnostics={status,format,loaded,expected:DRUM_SAMPLE_IDS.length,failures:failures.slice(),...(error?{error}: {})};};
+  let cursor=0,loaded=0,stage='audio-context';const failures=[];
+  const report=(status,error)=>{window.__drumSampleKitDiagnostics={status,stage,format,loaded,expected:DRUM_SAMPLE_IDS.length,failures:failures.slice(),...(error?{error}: {})};};
   report('loading');
   drumSampleStatus('CC0ドラム音源を読み込み中: '+format.toUpperCase()+' / '+DRUM_SAMPLE_IDS.length+'素材');
   const worker=async()=>{
@@ -1439,8 +1439,11 @@ async function loadDrumSampleKit(){
   try{
     context=getRawAudioContext();
     if(!context)throw new Error('AudioContext unavailable');
+    stage='tone-start';report('loading');
     await Tone.start();
+    stage='sample-fetch';report('loading');
     await Promise.all([worker(),worker(),worker()]);
+    stage='validate';report('loading');
     const required=['kick-01','snare-01','hat-closed-01'];
     const missing=required.filter(id=>!drumSampleBuffers.has(id));
     if(missing.length)throw new Error('必須サンプルがありません: '+missing.join(', '));
