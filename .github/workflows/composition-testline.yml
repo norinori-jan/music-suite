@@ -47,3 +47,5 @@ jobs:
         run: node tests/six-track-canvas-roundtrip.mjs
       - name: Run six-instrument preview stop browser test
         run: node tests/instrument-preview-stop-browser.mjs
+      - name: Run full-song quality browser test
+        run: node tests/full-song-quality-browser.mjs
