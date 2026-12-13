@@ -1248,21 +1248,29 @@ function selectedGuitarTone(){
   const value=document.getElementById('guitar-tone-select')?.value;
   return value==='electric'?'electric':'acoustic';
 }
+function selectedStringsTone(){
+  const value=document.getElementById('strings-tone-select')?.value;
+  if(STRINGS_TONE_PRESETS[value])return value;
+  try{const saved=localStorage.getItem('musicSuite.stringsTone');return STRINGS_TONE_PRESETS[saved]?saved:'ensemble';}catch(error){return 'ensemble';}
+}
 function applyStringsTone(value){
-  const key=STRINGS_TONE_PRESETS[value]?value:'ensemble',preset=STRINGS_TONE_PRESETS[key];
-  try{localStorage.setItem('musicSuite.guitarTone',selectedGuitarTone());localStorage.setItem('musicSuite.stringsTone',key);}catch(error){}
-  if(stringsSynth){
-    stringsSynth.set({oscillator:{type:preset.oscillator},envelope:{attack:preset.attack,decay:preset.decay,sustain:preset.sustain,release:preset.release}});
-    stringsSynth.volume.value=preset.volume;
-  }
+  const key=STRINGS_TONE_PRESETS[value]?value:'ensemble';
   const select=document.getElementById('strings-tone-select');
   if(select&&select.value!==key)select.value=key;
+  try{localStorage.setItem('musicSuite.stringsTone',key);}catch(error){}
+  // PolySynth.set() does not reliably replace oscillator/envelope settings on
+  // already-created voices. Dispose the old voice pool so the next note is
+  // guaranteed to be created with the selected preset.
+  if(stringsSynth){
+    try{stringsSynth.releaseAll();}catch(error){}
+    try{stringsSynth.dispose();}catch(error){}
+    stringsSynth=null;
+  }
   return key;
 }
 function getStringsSynth(){
   if(!stringsSynth){
-    const key=(()=>{try{return localStorage.getItem('musicSuite.stringsTone')||'ensemble';}catch(error){return 'ensemble';}})();
-    const preset=STRINGS_TONE_PRESETS[ key ]||STRINGS_TONE_PRESETS.ensemble;
+    const preset=STRINGS_TONE_PRESETS[selectedStringsTone()]||STRINGS_TONE_PRESETS.ensemble;
     stringsSynth=new Tone.PolySynth(Tone.Synth,{
       oscillator:{type:preset.oscillator},
       envelope:{attack:preset.attack,decay:preset.decay,sustain:preset.sustain,release:preset.release}
@@ -1320,7 +1328,7 @@ function getElectricGuitarSynth(){
   return electricGuitarSynth;
 }
 function playGuitarEvent(event,when,bpm){
-  const instrument=event.instrument||selectedGuitarTone(),notes=event.pitches.map(p=>Tone.Frequency(p,'midi').toNote()),velocity=Math.max(.04,Math.min(1,Number(event.velocity)||.62));
+  const instrument=selectedGuitarTone(),notes=event.pitches.map(p=>Tone.Frequency(p,'midi').toNote()),velocity=Math.max(.04,Math.min(1,Number(event.velocity)||.62));
   const duration=Math.max(.09,(Number(event.durationBeats)||.35)*60/bpm*.82);
   if(instrument==='electric'){
     const sampler=getElectricGuitarSampler();
