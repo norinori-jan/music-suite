@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const here=path.dirname(fileURLToPath(import.meta.url));
+const root=path.resolve(here,"..");
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8",".css":"text/css; charset=utf-8"};
+const server=createServer(async(req,res)=>{
+ try{
+  const pathname=decodeURIComponent(new URL(req.url,"http://127.0.0.1").pathname);
+  const target=path.resolve(root,"."+pathname);
+  if(target!==root&&!target.startsWith(root+path.sep)){res.writeHead(403).end("Forbidden");return;}
+  res.writeHead(200,{"Content-Type":mime[path.extname(target)]||"application/octet-stream"});
+  res.end(await readFile(target));
+ }catch{res.writeHead(404).end("Not Found");}
+});
+let browser,serverListening=false;
+try{
+ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(4177,"127.0.0.1",resolve);});
+ serverListening=true;
+ browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});
+ const runtimeErrors=[];
+ page.on("pageerror",error=>runtimeErrors.push(error.stack||error.message));
+ await page.goto("http://127.0.0.1:4177/apps/composition-canvas.html",{waitUntil:"domcontentloaded"});
+ await page.waitForFunction(()=>window.LyricCompositionEngine&&typeof window.generateLyricMusicSketch==="function");
+ const lyrics=[
+  "Morning breaks across the quiet sea",
+  "I hear the city waking slowly",
+  "Every shadow finds a doorway",
+  "Every heartbeat keeps me moving",
+  "Hold the light against the silence",
+  "We are closer than we know",
+  "Let the open sky remember",
+  "All the roads are leading home",
+  "Even when the night is falling",
+  "I can feel the dawn returning",
+  "Take my hand and keep on dreaming",
+  "We will rise into the blue"
+ ];
+ await page.locator("#canvas-lyrics").fill(lyrics.join("\n"));
+ await page.locator('button[onclick="generateLyricMusicSketch()"]').click();
+ await page.waitForFunction(()=>window.__lyricMusicSketch?.melodyVariants?.length===4&&document.getElementById("melody-variant-panel")?.style.display==="block");
+ const generated=await page.evaluate(()=>{
+  const sketch=window.__lyricMusicSketch;
+  const variants=sketch.melodyVariants.map(item=>({
+   id:item.id,label:item.label,notes:item.melody.length,
+   phraseCount:new Set(item.melody.filter(n=>n.lyricId).map(n=>n.phraseIndex)).size,
+   signature:item.melody.map(n=>[n.pitch,n.startBeat,n.durationBeats??n.length].join(":")).join("|"),
+   lyricLinked:item.melody.filter(n=>n.lyricId).length
+  }));
+  return {key:sketch.key,bars:sketch.bars,method:sketch.variantMethod,sourceLyrics:sketch.sourceLyrics,variants};
+ });
+ assert.equal(generated.method,"four-melody-options-v1");
+ assert.equal(generated.bars,32);
+ assert.equal(generated.variants.length,4);
+ assert.ok(generated.variants.every(v=>v.notes>0&&v.lyricLinked>0),"all variants must contain lyric-linked notes: "+JSON.stringify(generated.variants));
+ assert.ok(generated.variants.every(v=>v.phraseCount===12),"all 12 lyric lines must remain separate phrases: "+JSON.stringify(generated.variants.map(v=>({id:v.id,phraseCount:v.phraseCount}))));
+ assert.equal(new Set(generated.variants.map(v=>v.signature)).size,4,"A/B/C/D must have distinct melody contours");
+ assert.equal(await page.evaluate(()=>selectMelodyVariant("D")),true);
+ await page.waitForFunction(()=>window.__lyricMusicSketch?.selectedMelodyVariant==="D");
+ await Promise.all([
+  page.waitForURL(url=>url.pathname.endsWith("/apps/beat-lab.html")&&!url.hash.includes("import="),{timeout:20000}),
+  page.locator('button[onclick="sendToBeatLab()"]').click()
+ ]);
+ await page.waitForFunction(()=>window.MusicSuiteTrackEditor?.getState()?.visibleTracks?.length===6&&APP.arrangements?.A?.tracks?.melody?.notes?.length>0,null,{timeout:20000});
+ const ensemble=await page.evaluate(()=>{
+  const ids=["melody","piano","guitar","bass","strings","drums"];
+  const variants=["A","B","C"].map(variant=>{
+   const tracks=APP.arrangements?.[variant]?.tracks||{};
+   return {variant,counts:Object.fromEntries(ids.map(id=>[id,tracks[id]?.notes?.length??0]))};
+  });
+  const project=window.__compositionBaseProject||{};
+  const harmony=getPlayableChordEvents(project,APP.bars,APP.timeSig,"A").harmony;
+  const strings=APP.arrangements?.A?.tracks?.strings?.notes||[];
+  const pitchClass=n=>((Number(n)%12)+12)%12;
+  const stringsOutsideChord=strings.filter(note=>{
+   const chord=harmony.find(event=>Math.abs(Number(event.startBeat)-Number(note.startBeat))<.001);
+   return !chord||!chord.pitches.some(pitch=>pitchClass(pitch)===pitchClass(note.pitch));
+  });
+  applyArrangementMix("A",{ensure:true,immediate:true});
+  const buses={melody:melodyBus,piano:pianoBus,guitar:guitarBus,bass:bassBus,strings:stringsBus,drums:drumBus};
+  const mix=Object.fromEntries(Object.entries(buses).map(([id,bus])=>[id,{
+   slider:Number(document.getElementById(id==="drums"?"drum-volume":id+"-volume")?.value),
+   gain:Number(bus?.gain?.value)
+  }]));
+  return {
+   selectedMelodyVariant:project.generatedMusic?.selectedMelodyVariant,
+   melodyNotes:project.melody?.notes?.length||0,
+   bars:APP.bars,bpm:Number(document.getElementById("bpm-sl")?.value),
+   variants,stringsNotes:strings.length,harmonyEvents:harmony.length,
+   stringsOutsideChord:stringsOutsideChord.slice(0,12).map(n=>({pitch:n.pitch,startBeat:n.startBeat,voice:n.voice})),
+   mix
+  };
+ });
+ assert.equal(ensemble.selectedMelodyVariant,"D","selected melody D must reach BEAT//LAB");
+ assert.equal(ensemble.bars,32);
+ assert.ok(ensemble.melodyNotes>0);
+ for(const variant of ensemble.variants){
+  for(const track of ["melody","piano","guitar","bass","strings","drums"]){
+   assert.ok(variant.counts[track]>0,variant.variant+" "+track+" must contain notes: "+JSON.stringify(variant));
+  }
+ }
+ assert.ok(ensemble.harmonyEvents>0&&ensemble.stringsNotes>0);
+ assert.deepEqual(ensemble.stringsOutsideChord,[],"strings must use chord tones at chord onsets");
+ assert.ok(Object.values(ensemble.mix).every(item=>Number.isFinite(item.gain)&&item.gain>0),"all six mix buses must have positive gain");
+ await page.locator("#track-editor-fullmix").click();
+ await page.waitForFunction(()=>APP.playing===true,null,{timeout:10000});
+ await page.waitForTimeout(1200);
+ const playback=await page.evaluate(()=>{
+  const before={playing:APP.playing,activeDrumSamples:activeDrumSampleSources.size};
+  stopPlay();
+  return {before,after:{playing:APP.playing,activeDrumSamples:activeDrumSampleSources.size,meter:getAudioPlaybackDiagnostics().meterMonitoring}};
+ });
+ assert.equal(playback.before.playing,true);
+ assert.equal(playback.after.playing,false);
+ assert.deepEqual(runtimeErrors,[],"browser runtime errors: "+runtimeErrors.join("\n\n"));
+ console.log("FULL_SONG_QUALITY_BROWSER_OK "+JSON.stringify({generated,ensemble,playback,runtimeErrors:runtimeErrors.length}));
+}finally{
+ if(browser)await browser.close();
+ if(serverListening)await new Promise(resolve=>server.close(resolve));
+}
