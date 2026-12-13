@@ -2009,10 +2009,17 @@ function repairImportedArrangementTrackSnapshots(project){
     current.tracks=current.tracks&&typeof current.tracks==='object'
       ?current.tracks:{};
 
+    // Older handoffs can contain valid-but-empty note arrays for every
+    // melodic instrument while retaining a populated drum arrangement.
+    // Treat that all-empty snapshot as an incomplete legacy snapshot and
+    // restore generated tracks from the authoritative composition project.
+    const hasAnySavedInstrumentNotes=trackNames.some(name=>
+      Array.isArray(current.tracks[name]?.notes)&&current.tracks[name].notes.length>0
+    );
     trackNames.forEach(name=>{
       const savedNotes=current.tracks[name]?.notes;
       const freshNotes=generated.tracks?.[name]?.notes;
-      if(!Array.isArray(savedNotes)){
+      if(!Array.isArray(savedNotes)||(!hasAnySavedInstrumentNotes&&Array.isArray(freshNotes)&&freshNotes.length)){
         current.tracks[name]=cloneRhythmData(generated.tracks[name]||{notes:[]});
       }
     });
