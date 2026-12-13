@@ -84,6 +84,9 @@
       .map(event => ({
         startBeat: Number(event.startBeat),
         durationBeats: Number(event.durationBeats),
+        rootPitchClass: event.rootPitchClass,
+        thirdPitchClass: event.thirdPitchClass,
+        fifthPitchClass: event.fifthPitchClass,
         pitches: (event.pitches || []).map(Number)
           .filter(p => Number.isInteger(p) && p >= 36 && p <= 96)
           .sort((a, b) => a - b)
