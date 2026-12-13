@@ -12,6 +12,28 @@ test("strings identify chord tones by pitch class in an inverted voicing", () =>
   assert.equal(byVoice.violin % 12, 7);
 });
 
+test("strings release before the next chord even when source events overlap", () => {
+  const chords = [
+    {startBeat:0,durationBeats:4,pitches:[60,64,67],rootPitchClass:0,thirdPitchClass:4,fifthPitchClass:7},
+    {startBeat:2,durationBeats:4,pitches:[62,65,69],rootPitchClass:2,thirdPitchClass:5,fifthPitchClass:9},
+    {startBeat:6,durationBeats:2,pitches:[65,69,72],rootPitchClass:5,thirdPitchClass:9,fifthPitchClass:0}
+  ];
+  for (const variant of ["A","B","C"]) {
+    const notes = StringsEngine.generate({chords,bars:2,timeSig:4,variant});
+    for (const note of notes) {
+      const nextChord = chords.find(chord => chord.startBeat > note.startBeat);
+      if (nextChord) {
+        assert.ok(
+          note.startBeat + note.durationBeats <= nextChord.startBeat + 1e-9,
+          variant + " " + note.voice + " sustains across chord change: " + JSON.stringify(note)
+        );
+      }
+      const chord = [...chords].reverse().find(item => item.startBeat <= note.startBeat);
+      assert.ok(chord.pitches.some(pitch => ((pitch % 12) + 12) % 12 === ((note.pitch % 12) + 12) % 12));
+    }
+  }
+});
+
 test("legacy chord events without pitch-class metadata retain fallback", () => {
   const notes = StringsEngine.generate({chords:[{startBeat:0,durationBeats:4,pitches:[60,64,67]}],bars:1,timeSig:4,variant:"A"});
   assert.deepEqual(notes.map(note => note.voice).sort(), ["cello","viola","violin"]);
