@@ -1439,8 +1439,8 @@ async function loadDrumSampleKit(){
   try{
     context=getRawAudioContext();
     if(!context)throw new Error('AudioContext unavailable');
-    stage='tone-start';report('loading');
-    await Tone.start();
+    // Decode assets while the AudioContext may remain suspended.
+    // Playback controls call Tone.start() from their own user gesture.
     stage='sample-fetch';report('loading');
     await Promise.all([worker(),worker(),worker()]);
     stage='validate';report('loading');
