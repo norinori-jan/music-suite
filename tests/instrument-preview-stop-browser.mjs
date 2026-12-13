@@ -59,6 +59,17 @@ try{
   assert.ok(panelState.chain.every(item=>item.display!=="none"&&item.visibility!=="hidden"&&item.rect.width>0&&item.rect.height>0),
    "Drum sample loader must be visible in BEAT//LAB: "+JSON.stringify(panelState));
   await sampleLoadButton.click();
+  await page.waitForTimeout(150);
+  const loaderStart=await page.evaluate(()=>({
+   diagnostics:window.__drumSampleKitDiagnostics||null,
+   buttonDisabled:document.getElementById("drum-sample-load-btn")?.disabled,
+   onclick:document.getElementById("drum-sample-load-btn")?.getAttribute("onclick"),
+   loaderType:typeof window.loadDrumSampleKit,
+   status:document.getElementById("audio-diagnostic-status")?.textContent||"",
+   runtimeErrors:window.__testRuntimeErrors||[]
+  }));
+  assert.ok(loaderStart.diagnostics,
+   "Drum sample loader click did not enter loader: "+JSON.stringify(loaderStart));
   await page.waitForFunction(()=>{
    const state=window.__drumSampleKitDiagnostics?.status;
    return state==="ready"||state==="error";
