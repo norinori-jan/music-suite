@@ -129,6 +129,37 @@ try{
  }
  assert.ok(ensemble.harmonyEvents>0&&ensemble.stringsNotes>0);
  assert.deepEqual(ensemble.stringsOutsideChord,[],"strings must use chord tones at chord onsets");
+ const toneSwitch=await page.evaluate(()=>{
+  const guitar=document.getElementById('guitar-tone-select');
+  const strings=document.getElementById('strings-tone-select');
+  const original={guitar:guitar.value,strings:strings.value};
+  const first=getStringsSynth();
+  strings.value='soft';strings.dispatchEvent(new Event('change',{bubbles:true}));
+  const softSynth=getStringsSynth();
+  const softChanged=first!==softSynth&&selectedStringsTone()==='soft'&&localStorage.getItem('musicSuite.stringsTone')==='soft';
+  strings.value='warm';strings.dispatchEvent(new Event('change',{bubbles:true}));
+  const warmSynth=getStringsSynth();
+  const warmChanged=softSynth!==warmSynth&&selectedStringsTone()==='warm';
+  const old={getGuitarSampler,getElectricGuitarSampler,getGuitarSynth,getElectricGuitarSynth};
+  const calls=[];
+  window.getGuitarSampler=()=>null;window.getElectricGuitarSampler=()=>null;
+  window.getGuitarSynth=()=>({triggerAttackRelease:()=>calls.push('acoustic')});
+  window.getElectricGuitarSynth=()=>({triggerAttackRelease:()=>calls.push('electric')});
+  window.guitarSamplerReady=false;window.electricGuitarSamplerReady=false;
+  guitar.value='electric';guitar.dispatchEvent(new Event('change',{bubbles:true}));
+  playGuitarEvent({instrument:'acoustic',pitches:[60],durationBeats:1,velocity:.7},Tone.now()+.1,120);
+  const guitarElectric=calls.at(-1)==='electric';
+  guitar.value='acoustic';guitar.dispatchEvent(new Event('change',{bubbles:true}));
+  playGuitarEvent({instrument:'electric',pitches:[60],durationBeats:1,velocity:.7},Tone.now()+.1,120);
+  const guitarAcoustic=calls.at(-1)==='acoustic';
+  Object.assign(window,old);
+  guitar.value=original.guitar;guitar.dispatchEvent(new Event('change',{bubbles:true}));
+  strings.value='ensemble';strings.dispatchEvent(new Event('change',{bubbles:true}));
+  return {softChanged,warmChanged,guitarElectric,guitarAcoustic,calls};
+ });
+ assert.ok(toneSwitch.softChanged,"switching strings to soft must rebuild the actual synth voice");
+ assert.ok(toneSwitch.warmChanged,"switching strings to warm must rebuild the actual synth voice");
+ assert.ok(toneSwitch.guitarElectric&&toneSwitch.guitarAcoustic,"guitar selector must override per-event tone metadata: "+JSON.stringify(toneSwitch));
  const profile={melody:1.12,bass:.92,piano:.88,guitar:.84,strings:.78,drums:.9};
  for(const [id,item] of Object.entries(ensemble.mix)){
   assert.ok(Number.isFinite(item.gain)&&item.gain>0,"mix bus "+id+" must have positive gain");
