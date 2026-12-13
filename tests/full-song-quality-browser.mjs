@@ -104,18 +104,20 @@ try{
   });
   applyArrangementMix("A",{ensure:true,immediate:true});
   const buses={melody:melodyBus,piano:pianoBus,guitar:guitarBus,bass:bassBus,strings:stringsBus,drums:drumBus};
-  const mix=Object.fromEntries(Object.entries(buses).map(([id,bus])=>[id,{
-   slider:Number(document.getElementById(id==="drums"?"drum-volume":id+"-volume")?.value),
-   gain:Number(bus?.gain?.value)
-  }]));
-  return {
+  return new Promise(resolve=>setTimeout(()=>{
+   const mix=Object.fromEntries(Object.entries(buses).map(([id,bus])=>[id,{
+    slider:Number(document.getElementById(id==="drums"?"drum-volume":id+"-volume")?.value),
+    gain:Number(bus?.gain?.value)
+   }]));
+   resolve({
    selectedMelodyVariant:project.generatedMusic?.selectedMelodyVariant,
    melodyNotes:project.melody?.notes?.length||0,
    bars:APP.bars,bpm:Number(document.getElementById("bpm-sl")?.value),
    variants,stringsNotes:strings.length,harmonyEvents:harmony.length,
    stringsOutsideChord:stringsOutsideChord.slice(0,12).map(n=>({pitch:n.pitch,startBeat:n.startBeat,voice:n.voice})),
-   mix
-  };
+    mix
+   });
+  },80));
  });
  assert.equal(ensemble.selectedMelodyVariant,"D","selected melody D must reach BEAT//LAB");
  assert.equal(ensemble.bars,32);
@@ -127,7 +129,21 @@ try{
  }
  assert.ok(ensemble.harmonyEvents>0&&ensemble.stringsNotes>0);
  assert.deepEqual(ensemble.stringsOutsideChord,[],"strings must use chord tones at chord onsets");
- assert.ok(Object.values(ensemble.mix).every(item=>Number.isFinite(item.gain)&&item.gain>0),"all six mix buses must have positive gain");
+ const profile={melody:1.12,bass:.92,piano:.88,guitar:.84,strings:.78,drums:.9};
+ for(const [id,item] of Object.entries(ensemble.mix)){
+  assert.ok(Number.isFinite(item.gain)&&item.gain>0,"mix bus "+id+" must have positive gain");
+  assert.ok(Math.abs(item.gain-item.slider/100*profile[id])<.035,
+   "mix bus "+id+" must apply the A profile to its slider: "+JSON.stringify({item,expected:item.slider/100*profile[id]}));
+ }
+ await page.locator("#tab-step").click();
+ const audioTools=page.locator("#audio-tools");
+ await audioTools.locator(":scope > summary").click();
+ await page.locator("#drum-sample-load-btn").click();
+ await page.waitForFunction(()=>["ready","error"].includes(window.__drumSampleKitDiagnostics?.status),null,{timeout:60000});
+ const drumKit=await page.evaluate(()=>window.__drumSampleKitDiagnostics||null);
+ assert.equal(drumKit.status,"ready","the complete-song test must use decoded CC0 drum samples: "+JSON.stringify(drumKit));
+ assert.ok(drumKit.loaded>=3);
+ await page.locator("#tab-tracks").click();
  await page.locator("#track-editor-fullmix").click();
  await page.waitForFunction(()=>APP.playing===true,null,{timeout:10000});
  await page.waitForTimeout(1200);
@@ -138,8 +154,9 @@ try{
  });
  assert.equal(playback.before.playing,true);
  assert.equal(playback.after.playing,false);
+ assert.equal(playback.after.activeDrumSamples,0,"full-song stop must release every drum sample source");
  assert.deepEqual(runtimeErrors,[],"browser runtime errors: "+runtimeErrors.join("\n\n"));
- console.log("FULL_SONG_QUALITY_BROWSER_OK "+JSON.stringify({generated,ensemble,playback,runtimeErrors:runtimeErrors.length}));
+ console.log("FULL_SONG_QUALITY_BROWSER_OK "+JSON.stringify({generated,ensemble,drumKit,playback,runtimeErrors:runtimeErrors.length}));
 }finally{
  if(browser)await browser.close();
  if(serverListening)await new Promise(resolve=>server.close(resolve));
