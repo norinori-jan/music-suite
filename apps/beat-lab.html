@@ -1652,12 +1652,18 @@ function chordSymbolToPitches(symbol,octave=4){
   else if(/(^|[^a-z])7|7$/.test(suffix))intervals=[0,4,7,10];
   if(/add9|(^|[^a-z])9/.test(suffix))intervals=[...intervals,14];
   if(/6/.test(suffix)&&!/16/.test(suffix))intervals=[...intervals,9];
-  const rootPitchClass=((root%12)+12)%12;
-  const pitches=intervals.map(n=>60+(octave-4)*12+root+n);
-  pitches.rootPitchClass=rootPitchClass;
-  pitches.thirdPitchClass=(rootPitchClass+(intervals[1]??4))%12;
-  pitches.fifthPitchClass=(rootPitchClass+(intervals[2]??7))%12;
-  return pitches;
+  return intervals.map(n=>60+(octave-4)*12+root+n);
+}
+function chordSymbolPitchClasses(symbol){
+  const tones=chordSymbolToPitches(symbol,4);
+  const match=String(symbol||'').trim().replace(/\\s+/g,'').match(/^([A-G])([#b]?)/i);
+  if(!tones.length||!match)return {};
+  const roots={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  const rootPitchClass=((roots[match[1].toUpperCase()]+(match[2]==='#'?1:match[2]==='b'?-1:0))%12+12)%12;
+  const intervals=tones.map(pitch=>((pitch-tones[0])%12+12)%12);
+  const thirdInterval=intervals.find(interval=>[2,3,4,5].includes(interval))??4;
+  const fifthInterval=intervals.find(interval=>[6,7,8].includes(interval))??7;
+  return {rootPitchClass,thirdPitchClass:(rootPitchClass+thirdInterval)%12,fifthPitchClass:(rootPitchClass+fifthInterval)%12};
 }
 function chooseSmoothChordVoicing(pitches,previous=[]){
   const source=(pitches||[]).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
@@ -1736,7 +1742,8 @@ function getPlayableChordEvents(project,bars,timeSig=4,variant='A'){
     if(!rawPitches.length)return;
     const pitches=chooseSmoothChordVoicing(rawPitches,previousVoicing);previousVoicing=pitches.slice();
     const duration=Math.min(beats,limit-start);
-    harmony.push({startBeat:+start.toFixed(4),pitches:pitches.slice(),durationBeats:duration,rootPitchClass:rawPitches.rootPitchClass,thirdPitchClass:rawPitches.thirdPitchClass,fifthPitchClass:rawPitches.fifthPitchClass});
+    const chordIdentity=chordSymbolPitchClasses(typeof item==='string'?item:(item?.chord||item?.name));
+    harmony.push({startBeat:+start.toFixed(4),pitches:pitches.slice(),durationBeats:duration,...chordIdentity});
     if(variant==='B'){
       const count=Math.min(4,pitches.length),step=Math.min(.75,duration/Math.max(2,count));
       for(let i=0;i<count;i++)add(piano,start+i*step,[pitches[i]+12],Math.min(.72,step*.92),i===0?.62:.48);
