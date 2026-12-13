@@ -127,10 +127,15 @@
         else if (collision && fitted - 12 >= low) fitted -= 12;
       }
 
-      const duration = Math.max(.25,
-        Math.min(event.durationBeats * durationRatio, limit - event.startBeat));
+      // Never sustain a chord tone across the next harmony change.
+      // The source event may overlap the following event, so clip its usable
+      // window before creating any of the three string voices.
+      const duration = Math.min(
+        event.durationBeats * durationRatio,
+        limit - event.startBeat
+      );
 
-      if (duration <= 0) return;
+      if (!Number.isFinite(duration) || duration <= .05) return;
 
       notes.push({
         pitch: fitted,
@@ -146,7 +151,15 @@
       previous[voice] = fitted;
     };
 
-    source.forEach(event => {
+    source.forEach((event, index) => {
+      const nextEvent = source[index + 1];
+      if (nextEvent) {
+        const untilNextChord = nextEvent.startBeat - event.startBeat;
+        event = {
+          ...event,
+          durationBeats: Math.min(event.durationBeats, untilNextChord)
+        };
+      }
       const bar = Math.floor(event.startBeat / beatsPerBar) + 1;
       const role = sectionForBar(bar, structure);
       const pitches = event.pitches;
