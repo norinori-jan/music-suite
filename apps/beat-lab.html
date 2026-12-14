@@ -2803,6 +2803,14 @@ function _buildExportData(){
     activeDrumVariant:APP.activeDrumVariant||base.activeDrumVariant||null,
     activeArrangement:activeVariant,
     arrangements:cloneRhythmData(APP.arrangements||{}),
+    instrumentSettings:{
+      melody:{enabled:document.getElementById('melody-enabled')?.checked!==false,volume:Number(document.getElementById('melody-volume')?.value??75)},
+      piano:{enabled:document.getElementById('piano-enabled')?.checked!==false,volume:Number(document.getElementById('piano-volume')?.value??45)},
+      guitar:{enabled:document.getElementById('guitar-enabled')?.checked!==false,volume:Number(document.getElementById('guitar-volume')?.value??35),tone:selectedGuitarTone()},
+      bass:{enabled:document.getElementById('bass-enabled')?.checked!==false,volume:Number(document.getElementById('bass-volume')?.value??70)},
+      strings:{enabled:document.getElementById('strings-enabled')?.checked!==false,volume:Number(document.getElementById('strings-volume')?.value??32),tone:selectedStringsTone()},
+      drums:{volume:Number(document.getElementById('drum-volume')?.value??72),sampleFormat:document.getElementById('drum-sample-format')?.value||'wav'}
+    },
     chords: base.chords||base.generatedMusic?.chords||null,
     exported: new Date().toISOString(),
     rhythmVariations: readRhythmVariations()
