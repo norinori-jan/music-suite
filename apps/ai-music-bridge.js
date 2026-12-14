@@ -132,6 +132,24 @@
     return { source, activeId, arrangement, tracks };
   }
 
+  function copyInstrumentSettings(settings) {
+    const source = settings && typeof settings === "object" ? settings : {};
+    const result = {};
+    TRACKS.forEach(track => {
+      const item = source[track];
+      if (!item || typeof item !== "object") return;
+      const value = {};
+      if (typeof item.enabled === "boolean") value.enabled = item.enabled;
+      const volume = finite(item.volume);
+      if (volume != null) value.volume = Math.max(0, Math.min(100, volume));
+      if (track === "guitar" && ["acoustic", "electric"].includes(item.tone)) value.tone = item.tone;
+      if (track === "strings" && ["ensemble", "soft", "warm"].includes(item.tone)) value.tone = item.tone;
+      if (track === "drums" && ["wav", "ogg"].includes(item.sampleFormat)) value.sampleFormat = item.sampleFormat;
+      result[track] = value;
+    });
+    return result;
+  }
+
   function createArrangementBrief(data) {
     const { source, activeId, arrangement, tracks } = resolveArrangement(data);
     const counts = {};
@@ -149,6 +167,7 @@
       activeArrangement: activeId,
       arrangementLabel: text(arrangement && arrangement.label),
       tracks,
+      instrumentSettings: copyInstrumentSettings(source.instrumentSettings),
       trackNoteCounts: counts,
       availability: {
         hasAnyInstrumentNotes: TRACKS.some(track => counts[track] > 0),
@@ -194,7 +213,9 @@
           (data.arrangementLabel ? " (" + text(data.arrangementLabel) + ")" : ""),
         ...TRACKS.map(track => {
           const notes = asArray(data.tracks && data.tracks[track]);
-          return track + ": " + notes.length + " notes; events=" + JSON.stringify(notes);
+          const setting = data.instrumentSettings && data.instrumentSettings[track];
+          const settingText = setting ? "; mix=" + JSON.stringify(setting) : "";
+          return track + ": " + notes.length + " notes" + settingText + "; events=" + JSON.stringify(notes);
         }),
         "",
         "Keep the six instrument roles complementary. Melody carries the lead; piano and guitar must not crowd each other; bass supports harmony and pulse; strings provide consonant sustained or moving support; drums shape groove without masking the melody.",
