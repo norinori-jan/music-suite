@@ -3212,7 +3212,7 @@ function generateAIMusicBrief(){
     return false;
   }
   try{
-    const project=buildExportData();
+    const project=_buildExportData();
     const brief=window.AIMusicBridge.createArrangementBrief(project);
     const prompt=window.AIMusicBridge.buildPrompt(brief);
     if(output)output.value=prompt;
