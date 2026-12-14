@@ -58,6 +58,14 @@ test("AIMB-04 composition prompt contains selected melody events and preservatio
 const arrangementFixture=()=>({
   projectId:"song-2",title:"Arrangement",bpm:120,key:"G",bars:32,
   activeArrangement:"B",
+  instrumentSettings:{
+    melody:{enabled:true,volume:75},
+    piano:{enabled:false,volume:45},
+    guitar:{enabled:true,volume:35,tone:"electric"},
+    bass:{enabled:true,volume:70},
+    strings:{enabled:true,volume:32,tone:"warm"},
+    drums:{volume:72,sampleFormat:"ogg"}
+  },
   arrangements:{
     A:{tracks:{melody:{notes:[note("a-melody",60,0)]}}},
     B:{label:"Spacious",tracks:{
@@ -130,4 +138,25 @@ test("AIMB-11 composition and arrangement briefs remain explicitly distinguishab
   assert.equal(composition.selectedMelodyVariant,"B");
   assert.equal(arrangement.activeArrangement,"B");
   assert.notEqual(composition.source,arrangement.source);
+});
+
+test("AIMB-12 exports live mix enable, volume and available tone settings",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  assert.equal(brief.instrumentSettings.piano.enabled,false);
+  assert.equal(brief.instrumentSettings.piano.volume,45);
+  assert.equal(brief.instrumentSettings.guitar.tone,"electric");
+  assert.equal(brief.instrumentSettings.strings.tone,"warm");
+  assert.equal(brief.instrumentSettings.drums.sampleFormat,"ogg");
+  const prompt=bridge.buildPrompt(brief);
+  assert.match(prompt,/electric/);
+  assert.match(prompt,/warm/);
+  assert.match(prompt,/"enabled":false/);
+});
+
+test("AIMB-13 invalid or unsupported instrument settings are excluded safely",()=>{
+  const source=arrangementFixture();
+  source.instrumentSettings={guitar:{tone:"unknown",volume:250,enabled:true},strings:{tone:"metal"}};
+  const settings=bridge.createArrangementBrief(source).instrumentSettings;
+  assert.deepEqual(settings.guitar,{enabled:true,volume:100});
+  assert.deepEqual(settings.strings,{});
 });
