@@ -162,8 +162,14 @@
         title: text(source.title || source.name || source.projectName),
         bpm: finite(source.bpm, 120),
         key: text(source.key || source.generatedMusic && source.generatedMusic.key),
+        mode: text(source.generatedMusic && source.generatedMusic.mode),
+        mood: text(source.generatedMusic && source.generatedMusic.mood),
+        timeSig: text(source.timeSig || "4/4"),
         bars: finite(source.bars, finite(source.generatedMusic && source.generatedMusic.bars, 32))
       },
+      lyrics: text(source.lyrics || source.generatedMusic && source.generatedMusic.sourceLyrics),
+      structure: copyStructure(source.generatedMusic && source.generatedMusic.structure || source.sections),
+      chords: copyChords(source.chords || source.generatedMusic && source.generatedMusic.chords),
       activeArrangement: activeId,
       arrangementLabel: text(arrangement && arrangement.label),
       tracks,
@@ -217,6 +223,13 @@
           const settingText = setting ? "; mix=" + JSON.stringify(setting) : "";
           return track + ": " + notes.length + " notes" + settingText + "; events=" + JSON.stringify(notes);
         }),
+        "",
+        "LYRICS (preserve exact wording and order)",
+        text(data.lyrics || "(No lyrics supplied.)"),
+        "CHORD PROGRESSION",
+        asArray(data.chords).map(chord => chord.chord || "?").join(" - ") || "(No chord progression supplied.)",
+        "SONG STRUCTURE",
+        asArray(data.structure).map(section => section.label + " (bars " + section.startBar + "-" + section.endBar + ")").join("; ") || "(No section map supplied.)",
         "",
         "Keep the six instrument roles complementary. Melody carries the lead; piano and guitar must not crowd each other; bass supports harmony and pulse; strings provide consonant sustained or moving support; drums shape groove without masking the melody.",
         "Keep strings harmonically consonant with the chord at each moment. Avoid harsh sustained clashes, muddy low frequencies, unnecessary doubling, and competing attacks.",
