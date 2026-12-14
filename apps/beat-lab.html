@@ -318,7 +318,17 @@ body{padding-bottom:env(safe-area-inset-bottom)}
   <span id="mix-status" style="color:var(--mu)">メロディ・ピアノ・ギター・ベース・ストリングス・ドラムを同時に試聴できます</span><span id="arrangement-mix-status" style="color:var(--acc);font-weight:700">A MIX · BALANCED</span>
   <button class="btn" type="button" onclick="resetMixVolumes()">音量を基準値に戻す</button>
   <button class="btn pri" id="ai-mix-preview-btn" onclick="playMelodyDrumPreview()" style="display:none">▶ AI伴奏をメロディと同時試聴</button>
+  <button class="btn pri" type="button" id="ai-brief-generate" onclick="generateAIMusicBrief()">AI編曲依頼文を作成</button>
 </div>
+<section id="ai-brief-panel" aria-label="AI編曲依頼文" style="display:none;padding:12px;background:var(--s2);border-bottom:1px solid var(--bd)">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+    <strong>AI MUSIC BRIEF</strong>
+    <span id="ai-brief-status" role="status" aria-live="polite" style="color:var(--mu)">現在の6楽器・ミックス・歌詞・コードを読み取ります。元の曲データは変更しません。</span>
+    <button class="btn" type="button" onclick="copyAIMusicBrief()">依頼文をコピー</button>
+    <button class="btn" type="button" onclick="document.getElementById('ai-brief-panel').style.display='none'">閉じる</button>
+  </div>
+  <textarea id="ai-brief-text" readonly spellcheck="false" aria-label="AI編曲依頼文" style="width:100%;min-height:260px;box-sizing:border-box;background:var(--s1);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:10px;font:12px/1.5 monospace"></textarea>
+</section>
 <div id="variationbar" style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 12px;background:var(--s2);border-bottom:1px solid var(--bd);font-size:10px">
   <strong style="color:var(--acc)">🎚 MY RHYTHMS</strong>
   <select id="rhythm-variation-select" class="inp" style="min-width:135px;max-width:190px;font-size:10px">
@@ -3189,6 +3199,47 @@ async function msSyncNow(){var c=msCfg();if(!c)return{ok:false,msg:'同期の設
     localStorage.setItem(MS_LAST,String(Date.now()));return{ok:true,works:m.works.length,projects:m.projects.length}}
   catch(e){return{ok:false,msg:String(e&&e.message||e)}}finally{msBusy=false}}
 function msSyncSoon(){if(!msCfg())return;clearTimeout(msTimer);msTimer=setTimeout(function(){msSyncNow().then(function(r){if(typeof msAfterSync==='function')msAfterSync(r)})},1500)}
+</script>
+<script src="ai-music-bridge.js"></script>
+<script>
+function generateAIMusicBrief(){
+  const panel=document.getElementById('ai-brief-panel');
+  const output=document.getElementById('ai-brief-text');
+  const status=document.getElementById('ai-brief-status');
+  if(!window.AIMusicBridge||typeof buildExportData!=='function'){
+    if(status)status.textContent='AI連携モジュールまたは曲データを読み込めませんでした。';
+    if(panel)panel.style.display='block';
+    return false;
+  }
+  try{
+    const project=buildExportData();
+    const brief=window.AIMusicBridge.createArrangementBrief(project);
+    const prompt=window.AIMusicBridge.buildPrompt(brief);
+    if(output)output.value=prompt;
+    if(panel)panel.style.display='block';
+    if(status)status.textContent='作成完了：'+brief.availability.populatedTracks.length+'/6楽器に音符あり · '+brief.project.bpm+' BPM · アレンジ '+brief.activeArrangement+'。読み取り専用です。';
+    return true;
+  }catch(error){
+    if(panel)panel.style.display='block';
+    if(status)status.textContent='依頼文の作成に失敗：'+String(error&&error.message||error);
+    return false;
+  }
+}
+async function copyAIMusicBrief(){
+  const output=document.getElementById('ai-brief-text');
+  const status=document.getElementById('ai-brief-status');
+  if(!output||!output.value){if(status)status.textContent='先に依頼文を作成してください。';return false;}
+  try{
+    if(navigator.clipboard&&window.isSecureContext){
+      await navigator.clipboard.writeText(output.value);
+      if(status)status.textContent='AIへの依頼文をコピーしました。チャットに貼り付けてください。';
+      return true;
+    }
+  }catch(error){}
+  output.focus();output.select();
+  if(status)status.textContent='依頼文を選択しました。Ctrl+Cでコピーしてください。';
+  return false;
+}
 </script>
 <script src="instrument-track-editor.js"></script>
 </body>
