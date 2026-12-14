@@ -120,12 +120,12 @@
       ? arrangement.tracks : {};
     const tracks = {};
     TRACKS.forEach(track => {
-      let notes = asArray(snapshotTracks[track] && snapshotTracks[track].notes);
-      if (!notes.length && track !== "drums" && source[track] && Array.isArray(source[track].notes)) {
-        notes = source[track].notes;
-      }
-      if (!notes.length && track === "melody" && source.melody && Array.isArray(source.melody.notes)) {
-        notes = source.melody.notes;
+      const hasSnapshotTrack = own(snapshotTracks, track);
+      let notes = hasSnapshotTrack
+        ? asArray(snapshotTracks[track] && snapshotTracks[track].notes)
+        : asArray(source[track] && source[track].notes);
+      if (!hasSnapshotTrack && track === "melody" && !notes.length) {
+        notes = asArray(source.melody && source.melody.notes);
       }
       tracks[track] = notes.map(copyNote);
     });
@@ -164,43 +164,85 @@
     const preserve = asArray(opts.preserve).map(text).filter(Boolean);
     const avoid = asArray(opts.avoid).map(text).filter(Boolean);
     const project = data.project || {};
+    const isArrangement = data.source === "beat-lab";
     const sections = asArray(data.structure).map(section =>
       section.label + " (bars " + section.startBar + "-" + section.endBar + ")").join("; ");
     const chordLine = asArray(data.chords).map(chord => chord.chord || "?").join(" - ");
     const selected = text(data.selectedMelodyVariant || "");
     const melody = asArray(data.selectedMelody);
     const lines = [
-      "Create or improve a complete, coherent song using the supplied music-suite specification.",
-      "Treat the supplied lyrics, selected melody, key, chords, and song form as source material to preserve unless a requested change explicitly permits otherwise.",
+      isArrangement
+        ? "Review and improve the EXISTING music-suite six-instrument arrangement. Propose targeted changes; do not replace the song wholesale."
+        : "Create or improve a complete, coherent song using the supplied music-suite composition specification.",
+      isArrangement
+        ? "The current arrangement snapshot is authoritative. Treat empty tracks as intentionally empty; do not invent existing notes for them."
+        : "Treat the supplied lyrics, selected melody, key, chords, and song form as source material to preserve unless a requested change explicitly permits otherwise.",
       "",
       "PROJECT",
       "Title: " + text(project.title || "Untitled"),
       "Tempo: " + text(project.bpm || 120) + " BPM",
       "Key / mode: " + text(project.key || "unspecified") + " " + text(project.mode || ""),
       "Mood: " + text(project.mood || project.emotion || "unspecified"),
-      "Meter: " + text(project.timeSig || "4/4") + "; bars: " + text(project.bars || 32),
-      "Structure: " + (sections || "Use a clear verse / pre-chorus / chorus / bridge / outro form."),
-      "",
-      "LYRICS (preserve exact wording and order)",
-      text(data.lyrics || "(No lyrics supplied.)"),
-      "",
-      "CHORD PROGRESSION",
-      chordLine || "(No chord progression supplied.)",
-      "",
-      "MELODY",
-      "Selected variant: " + (selected || "not selected"),
-      "Selected melody note count: " + melody.length,
-      "Preserve its phrase identity, contour, rhythm, and lyric alignment. Do not silently replace it with a generic melody.",
-      "",
-      "ARRANGEMENT",
-      "Use piano, guitar, bass, strings, and drums to support the selected melody. Give each instrument a distinct role and leave space for the vocal.",
-      "Keep strings harmonically consonant with the current chord at each moment; avoid harsh sustained clashes and unnecessary doubling.",
+      "Meter: " + text(project.timeSig || "4/4") + "; bars: " + text(project.bars || 32)
+    ];
+
+    if (isArrangement) {
+      lines.push(
+        "",
+        "CURRENT SIX-INSTRUMENT ARRANGEMENT",
+        "Active arrangement: " + text(data.activeArrangement || "A") +
+          (data.arrangementLabel ? " (" + text(data.arrangementLabel) + ")" : ""),
+        ...TRACKS.map(track => {
+          const notes = asArray(data.tracks && data.tracks[track]);
+          return track + ": " + notes.length + " notes; events=" + JSON.stringify(notes);
+        }),
+        "",
+        "Keep the six instrument roles complementary. Melody carries the lead; piano and guitar must not crowd each other; bass supports harmony and pulse; strings provide consonant sustained or moving support; drums shape groove without masking the melody.",
+        "Keep strings harmonically consonant with the chord at each moment. Avoid harsh sustained clashes, muddy low frequencies, unnecessary doubling, and competing attacks.",
+        "Do not replace existing parts wholesale. Identify exact track and note/event references for each proposed change.",
+        "Do not assume missing parts exist; explicitly label any proposed new material as NEW."
+      );
+    } else {
+      lines.push(
+        "Structure: " + (sections || "Use a clear verse / pre-chorus / chorus / bridge / outro form."),
+        "",
+        "LYRICS (preserve exact wording and order)",
+        text(data.lyrics || "(No lyrics supplied.)"),
+        "",
+        "CHORD PROGRESSION",
+        chordLine || "(No chord progression supplied.)",
+        "",
+        "SELECTED MELODY",
+        "Selected variant: " + (selected || "not selected"),
+        "Selected melody events: " + JSON.stringify(melody),
+        "Preserve its phrase identity, contour, rhythm, and lyric alignment. Do not silently replace it with a generic melody.",
+        "",
+        "ALTERNATE MELODY OPTIONS (reference only; do not substitute unless asked)",
+        ...asArray(data.melodyVariants).map(variant =>
+          variant.id + " / " + variant.label + " / " + variant.mood + ": " +
+          JSON.stringify(asArray(variant.melody).map(note => ({
+            pitch: note.pitch, startBeat: note.startBeat, durationBeats: note.durationBeats,
+            lyricId: note.lyricId, phraseId: note.phraseId
+          })))
+        ),
+        "",
+        "ARRANGEMENT",
+        "Use piano, guitar, bass, strings, and drums to support the selected melody. Give each instrument a distinct role and leave space for the vocal.",
+        "Keep strings harmonically consonant with the current chord at each moment; avoid harsh sustained clashes and unnecessary doubling."
+      );
+    }
+
+    lines.push(
       "",
       "REQUESTED IMPROVEMENTS",
       ...(goals.length ? goals.map(item => "- " + item) : ["- Improve the musical coherence and emotional development of the full song."]),
       "",
       "MUST PRESERVE",
-      ...(preserve.length ? preserve.map(item => "- " + item) : [
+      ...(preserve.length ? preserve.map(item => "- " + item) : isArrangement ? [
+        "- Current active arrangement and all existing note events unless a targeted change is explicitly requested.",
+        "- Existing melody and its relationship to the lyrics.",
+        "- Tempo, key, chord progression, and song length."
+      ] : [
         "- Exact lyric text and phrase order.",
         "- Selected melody variant " + (selected || "(if provided)") + " and its identity.",
         "- Supplied key, chord progression, and section boundaries."
@@ -213,8 +255,9 @@
         "- Dissonant string sustains, muddy bass, and competing piano/guitar parts."
       ]),
       "",
+      "Return proposals only, not a claim that the project has been edited. For each proposal include target track, bar/beat or note id, current value, suggested value, musical reason, and expected audible effect.",
       "If a requested change conflicts with a preservation rule, explain the conflict and ask before changing the protected material."
-    ];
+    );
     return lines.join("\n");
   }
 
