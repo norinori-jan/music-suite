@@ -160,3 +160,33 @@ test("AIMB-13 invalid or unsupported instrument settings are excluded safely",()
   assert.deepEqual(settings.guitar,{enabled:true,volume:100});
   assert.deepEqual(settings.strings,{});
 });
+
+test("AIMB-14 arrangement brief preserves lyric, chord and section context",()=>{
+  const source=arrangementFixture();
+  source.lyrics="Verse\nChorus";
+  source.generatedMusic={
+    key:"G",mode:"major",mood:"hope",bars:32,timeSig:4,
+    sourceLyrics:"Verse\nChorus",
+    structure:[{id:"verse",label:"Verse",startBar:5,endBar:8}],
+    chords:[{bar:1,chord:"G"},{bar:2,chord:"D"}]
+  };
+  const brief=bridge.createArrangementBrief(source);
+  assert.equal(brief.lyrics,"Verse\nChorus");
+  assert.deepEqual(brief.chords.map(x=>x.chord),["G","D"]);
+  assert.equal(brief.structure[0].label,"Verse");
+  assert.equal(brief.project.key,"G");
+  const prompt=bridge.buildPrompt(brief);
+  assert.match(prompt,/Verse/);
+  assert.match(prompt,/G - D/);
+  assert.match(prompt,/bars 5-8/);
+});
+
+test("AIMB-15 disabled instruments remain visible in settings but are not mistaken for missing note data",()=>{
+  const source=arrangementFixture();
+  source.instrumentSettings.piano.enabled=false;
+  source.arrangements.B.tracks.piano={notes:[note("muted-piano",48,0)]};
+  const brief=bridge.createArrangementBrief(source);
+  assert.equal(brief.tracks.piano.length,1);
+  assert.equal(brief.instrumentSettings.piano.enabled,false);
+  assert.match(bridge.buildPrompt(brief),/piano: 1 notes; mix=/);
+});
