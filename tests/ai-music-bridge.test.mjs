@@ -121,3 +121,13 @@ test("AIMB-10 prompt accepts optional goals without mutating brief",()=>{
   assert.match(prompt,/muddy bass/);
   assert.equal(JSON.stringify(brief),before);
 });
+
+test("AIMB-11 composition and arrangement briefs remain explicitly distinguishable",()=>{
+  const composition=bridge.createCanvasBrief(canvasFixture());
+  const arrangement=bridge.createArrangementBrief(arrangementFixture());
+  assert.equal(composition.source,"composition-canvas");
+  assert.equal(arrangement.source,"beat-lab");
+  assert.equal(composition.selectedMelodyVariant,"B");
+  assert.equal(arrangement.activeArrangement,"B");
+  assert.notEqual(composition.source,arrangement.source);
+});
