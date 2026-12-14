@@ -1,0 +1,224 @@
+/* AI Music Bridge: read-only export and prompt preparation for music-suite.
+ * No network access, storage writes, or mutation of source project data.
+ */
+(function (root) {
+  "use strict";
+
+  const TRACKS = ["melody", "piano", "guitar", "bass", "strings", "drums"];
+  const own = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
+  const asArray = value => Array.isArray(value) ? value : [];
+  const finite = (value, fallback = null) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+  const text = value => value == null ? "" : String(value);
+
+  function copyNote(note) {
+    const source = note && typeof note === "object" ? note : {};
+    const result = {};
+    ["id", "note", "word", "lyric", "lyricId", "phraseId", "section", "sectionRole",
+      "role", "articulation", "dynamicMark", "motifId", "motifVariation"].forEach(key => {
+      if (source[key] != null) result[key] = source[key];
+    });
+    const pitch = finite(source.pitch, finite(source.midi));
+    const startBeat = finite(source.startBeat, finite(source.start));
+    const durationBeats = finite(source.durationBeats, finite(source.length, finite(source.duration)));
+    const velocity = finite(source.velocity, finite(source.vel));
+    if (pitch != null) result.pitch = pitch;
+    if (startBeat != null) result.startBeat = startBeat;
+    if (durationBeats != null) result.durationBeats = durationBeats;
+    if (velocity != null) result.velocity = velocity;
+    if (source.bar != null) result.bar = finite(source.bar, source.bar);
+    return result;
+  }
+
+  function copyChords(chords) {
+    return asArray(chords).map(chord => {
+      const item = chord && typeof chord === "object" ? chord : {};
+      const result = {};
+      ["id", "chord", "degree", "quality", "section", "role"].forEach(key => {
+        if (item[key] != null) result[key] = item[key];
+      });
+      ["bar", "startBeat", "beats", "energy"].forEach(key => {
+        const value = finite(item[key]);
+        if (value != null) result[key] = value;
+      });
+      if (Array.isArray(item.tones)) result.tones = item.tones.map(value => finite(value)).filter(value => value != null);
+      return result;
+    });
+  }
+
+  function copyStructure(structure) {
+    return asArray(structure).map(section => {
+      const item = section && typeof section === "object" ? section : {};
+      return {
+        id: text(item.id),
+        label: text(item.label || item.id),
+        role: text(item.role),
+        startBar: finite(item.startBar),
+        endBar: finite(item.endBar)
+      };
+    });
+  }
+
+  function resolveCanvasInput(input) {
+    const source = input && typeof input === "object" ? input : {};
+    const project = source.project && typeof source.project === "object" ? source.project : source;
+    const generated = source.generatedMusic || project.generatedMusic || source.sketch || project;
+    return { source, project, generated };
+  }
+
+  function createCanvasBrief(input) {
+    const { source, project, generated } = resolveCanvasInput(input);
+    const variants = asArray(generated.melodyVariants).map(variant => ({
+      id: text(variant.id),
+      label: text(variant.label),
+      mood: text(variant.mood),
+      character: text(variant.character),
+      melody: asArray(variant.melody).map(copyNote)
+    })).filter(variant => variant.id);
+    const selectedId = text(generated.selectedMelodyVariant || project.selectedMelodyVariant ||
+      (variants[0] && variants[0].id) || "");
+    const selectedVariant = variants.find(variant => variant.id === selectedId);
+    const selectedMelody = asArray(generated.melody).length
+      ? asArray(generated.melody).map(copyNote)
+      : selectedVariant ? selectedVariant.melody.map(copyNote) : [];
+    const lyrics = text(generated.sourceLyrics || project.lyrics || project.original || source.lyrics);
+    const chords = copyChords(generated.chords || project.chords);
+    return {
+      schemaVersion: 1,
+      source: "composition-canvas",
+      project: {
+        id: text(project.projectId || project.id),
+        title: text(project.title || project.name || project.projectName),
+        emotion: text(project.emotion || generated.mood),
+        bpm: finite(project.bpm, finite(generated.bpm, 120)),
+        key: text(generated.key || project.key),
+        mode: text(generated.mode || project.mode),
+        mood: text(generated.mood || project.mood),
+        timeSig: text(generated.timeSig || project.timeSig || "4/4"),
+        bars: finite(generated.bars, finite(project.bars, 32))
+      },
+      lyrics,
+      structure: copyStructure(generated.structure || project.structure),
+      chords,
+      selectedMelodyVariant: selectedId,
+      selectedMelody,
+      melodyVariants: variants,
+      availability: {
+        hasLyrics: Boolean(lyrics.trim()),
+        hasChords: chords.length > 0,
+        hasSelectedMelody: selectedMelody.length > 0,
+        hasAllFourVariants: ["A", "B", "C", "D"].every(id => variants.some(variant => variant.id === id))
+      }
+    };
+  }
+
+  function resolveArrangement(data) {
+    const source = data && typeof data === "object" ? data : {};
+    const activeId = text(source.activeArrangement || source.activeDrumVariant || "A");
+    const arrangement = source.arrangements && source.arrangements[activeId]
+      ? source.arrangements[activeId] : null;
+    const snapshotTracks = arrangement && arrangement.tracks && typeof arrangement.tracks === "object"
+      ? arrangement.tracks : {};
+    const tracks = {};
+    TRACKS.forEach(track => {
+      let notes = asArray(snapshotTracks[track] && snapshotTracks[track].notes);
+      if (!notes.length && track !== "drums" && source[track] && Array.isArray(source[track].notes)) {
+        notes = source[track].notes;
+      }
+      if (!notes.length && track === "melody" && source.melody && Array.isArray(source.melody.notes)) {
+        notes = source.melody.notes;
+      }
+      tracks[track] = notes.map(copyNote);
+    });
+    return { source, activeId, arrangement, tracks };
+  }
+
+  function createArrangementBrief(data) {
+    const { source, activeId, arrangement, tracks } = resolveArrangement(data);
+    const counts = {};
+    TRACKS.forEach(track => { counts[track] = tracks[track].length; });
+    return {
+      schemaVersion: 1,
+      source: "beat-lab",
+      project: {
+        id: text(source.projectId || source.id),
+        title: text(source.title || source.name || source.projectName),
+        bpm: finite(source.bpm, 120),
+        key: text(source.key || source.generatedMusic && source.generatedMusic.key),
+        bars: finite(source.bars, finite(source.generatedMusic && source.generatedMusic.bars, 32))
+      },
+      activeArrangement: activeId,
+      arrangementLabel: text(arrangement && arrangement.label),
+      tracks,
+      trackNoteCounts: counts,
+      availability: {
+        hasAnyInstrumentNotes: TRACKS.some(track => counts[track] > 0),
+        populatedTracks: TRACKS.filter(track => counts[track] > 0)
+      }
+    };
+  }
+
+  function buildPrompt(brief, options) {
+    const data = brief && typeof brief === "object" ? brief : {};
+    const opts = options && typeof options === "object" ? options : {};
+    const goals = asArray(opts.goals).map(text).filter(Boolean);
+    const preserve = asArray(opts.preserve).map(text).filter(Boolean);
+    const avoid = asArray(opts.avoid).map(text).filter(Boolean);
+    const project = data.project || {};
+    const sections = asArray(data.structure).map(section =>
+      section.label + " (bars " + section.startBar + "-" + section.endBar + ")").join("; ");
+    const chordLine = asArray(data.chords).map(chord => chord.chord || "?").join(" - ");
+    const selected = text(data.selectedMelodyVariant || "");
+    const melody = asArray(data.selectedMelody);
+    const lines = [
+      "Create or improve a complete, coherent song using the supplied music-suite specification.",
+      "Treat the supplied lyrics, selected melody, key, chords, and song form as source material to preserve unless a requested change explicitly permits otherwise.",
+      "",
+      "PROJECT",
+      "Title: " + text(project.title || "Untitled"),
+      "Tempo: " + text(project.bpm || 120) + " BPM",
+      "Key / mode: " + text(project.key || "unspecified") + " " + text(project.mode || ""),
+      "Mood: " + text(project.mood || project.emotion || "unspecified"),
+      "Meter: " + text(project.timeSig || "4/4") + "; bars: " + text(project.bars || 32),
+      "Structure: " + (sections || "Use a clear verse / pre-chorus / chorus / bridge / outro form."),
+      "",
+      "LYRICS (preserve exact wording and order)",
+      text(data.lyrics || "(No lyrics supplied.)"),
+      "",
+      "CHORD PROGRESSION",
+      chordLine || "(No chord progression supplied.)",
+      "",
+      "MELODY",
+      "Selected variant: " + (selected || "not selected"),
+      "Selected melody note count: " + melody.length,
+      "Preserve its phrase identity, contour, rhythm, and lyric alignment. Do not silently replace it with a generic melody.",
+      "",
+      "ARRANGEMENT",
+      "Use piano, guitar, bass, strings, and drums to support the selected melody. Give each instrument a distinct role and leave space for the vocal.",
+      "Keep strings harmonically consonant with the current chord at each moment; avoid harsh sustained clashes and unnecessary doubling.",
+      "",
+      "REQUESTED IMPROVEMENTS",
+      ...(goals.length ? goals.map(item => "- " + item) : ["- Improve the musical coherence and emotional development of the full song."]),
+      "",
+      "MUST PRESERVE",
+      ...(preserve.length ? preserve.map(item => "- " + item) : [
+        "- Exact lyric text and phrase order.",
+        "- Selected melody variant " + (selected || "(if provided)") + " and its identity.",
+        "- Supplied key, chord progression, and section boundaries."
+      ]),
+      "",
+      "AVOID",
+      ...(avoid.length ? avoid.map(item => "- " + item) : [
+        "- Rewriting lyrics without permission.",
+        "- Changing the selected melody when only accompaniment changes are requested.",
+        "- Dissonant string sustains, muddy bass, and competing piano/guitar parts."
+      ]),
+      "",
+      "If a requested change conflicts with a preservation rule, explain the conflict and ask before changing the protected material."
+    ];
+    return lines.join("\n");
+  }
+
+  const api = { createCanvasBrief, createArrangementBrief, buildPrompt, tracks: TRACKS.slice() };
+  root.AIMusicBridge = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);
