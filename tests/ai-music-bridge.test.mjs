@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import bridge from "../apps/ai-music-bridge.js";
+
+const note=(id,pitch,startBeat)=>({id,pitch,startBeat,durationBeats:1,vel:88,lyricId:"lyric-"+id});
+const canvasFixture=()=>({
+  project:{id:"song-1",title:"Test Song",bpm:118},
+  generatedMusic:{
+    key:"C",mode:"major",mood:"hope",bars:32,timeSig:4,
+    sourceLyrics:"First line\nSecond line",
+    structure:[{id:"verseA",label:"Verse A",startBar:5,endBar:8}],
+    chords:[{bar:1,chord:"C",degree:1,tones:[0,4,7]}],
+    selectedMelodyVariant:"B",
+    melody:[note("b1",64,16)],
+    melodyVariants:["A","B","C","D"].map(id=>({
+      id,label:id+" variant",mood:id==="B"?"bright":"hope",character:"distinct",
+      melody:[note(id+"-1",60+id.charCodeAt(0)%8,16)]
+    }))
+  }
+});
+
+test("AIMB-01 exports the actual Canvas selection and preserves all four distinct variants",()=>{
+  const brief=bridge.createCanvasBrief(canvasFixture());
+  assert.equal(brief.source,"composition-canvas");
+  assert.equal(brief.selectedMelodyVariant,"B");
+  assert.equal(brief.selectedMelody[0].id,"b1");
+  assert.deepEqual(brief.melodyVariants.map(v=>v.id),["A","B","C","D"]);
+  assert.equal(brief.availability.hasAllFourVariants,true);
+  assert.equal(brief.project.bars,32);
+});
+
+test("AIMB-02 Canvas export preserves lyric text, chords and phrase form",()=>{
+  const brief=bridge.createCanvasBrief(canvasFixture());
+  assert.equal(brief.lyrics,"First line\nSecond line");
+  assert.equal(brief.chords[0].chord,"C");
+  assert.equal(brief.structure[0].startBar,5);
+  assert.equal(brief.structure[0].endBar,8);
+});
+
+test("AIMB-03 export is read-only and does not share mutable note objects",()=>{
+  const source=canvasFixture();
+  const before=JSON.stringify(source);
+  const brief=bridge.createCanvasBrief(source);
+  brief.selectedMelody[0].pitch=1;
+  brief.melodyVariants[0].melody[0].pitch=2;
+  assert.equal(JSON.stringify(source),before);
+});
+
+test("AIMB-04 composition prompt contains selected melody events and preservation rules",()=>{
+  const brief=bridge.createCanvasBrief(canvasFixture());
+  const prompt=bridge.buildPrompt(brief);
+  assert.match(prompt,/Selected variant: B/);
+  assert.match(prompt,/"pitch":64/);
+  assert.match(prompt,/First line/);
+  assert.match(prompt,/Do not silently replace/);
+});
+
+const arrangementFixture=()=>({
+  projectId:"song-2",title:"Arrangement",bpm:120,key:"G",bars:32,
+  activeArrangement:"B",
+  arrangements:{
+    A:{tracks:{melody:{notes:[note("a-melody",60,0)]}}},
+    B:{label:"Spacious",tracks:{
+      melody:{notes:[note("b-melody",65,0)]},
+      piano:{notes:[note("b-piano",48,0)]},
+      guitar:{notes:[note("b-guitar",55,4)]},
+      bass:{notes:[note("b-bass",36,0)]},
+      strings:{notes:[note("b-strings",72,8)]},
+      drums:{notes:[note("b-drums",36,0)]}
+    }}
+  }
+});
+
+test("AIMB-05 arrangement brief exports the selected A/B/C snapshot across all six instruments",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  assert.equal(brief.activeArrangement,"B");
+  assert.deepEqual(brief.availability.populatedTracks,bridge.tracks);
+  assert.equal(brief.tracks.melody[0].id,"b-melody");
+  assert.equal(brief.tracks.strings[0].id,"b-strings");
+});
+
+test("AIMB-06 explicit empty snapshot track is not replaced by stale top-level notes",()=>{
+  const source=arrangementFixture();
+  source.piano={notes:[note("stale-piano",44,0)]};
+  source.arrangements.B.tracks.piano={notes:[]};
+  const brief=bridge.createArrangementBrief(source);
+  assert.deepEqual(brief.tracks.piano,[]);
+});
+
+test("AIMB-07 top-level track data is used only when snapshot track is absent",()=>{
+  const source=arrangementFixture();
+  delete source.arrangements.B.tracks.guitar;
+  source.guitar={notes:[note("fallback-guitar",57,2)]};
+  const brief=bridge.createArrangementBrief(source);
+  assert.equal(brief.tracks.guitar[0].id,"fallback-guitar");
+});
+
+test("AIMB-08 arrangement prompt describes existing parts rather than asking to invent a fresh backing",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  const prompt=bridge.buildPrompt(brief);
+  assert.match(prompt,/CURRENT SIX-INSTRUMENT ARRANGEMENT/);
+  assert.match(prompt,/b-melody/);
+  assert.match(prompt,/b-strings/);
+  assert.match(prompt,/Do not replace existing parts wholesale/);
+  assert.match(prompt,/harmonically consonant/);
+});
+
+test("AIMB-09 arrangement prompt reports missing tracks honestly",()=>{
+  const source=arrangementFixture();
+  source.arrangements.B.tracks.strings={notes:[]};
+  const prompt=bridge.buildPrompt(bridge.createArrangementBrief(source));
+  assert.match(prompt,/strings: 0 notes/);
+  assert.match(prompt,/Do not assume missing parts exist/);
+});
+
+test("AIMB-10 prompt accepts optional goals without mutating brief",()=>{
+  const brief=bridge.createCanvasBrief(canvasFixture());
+  const before=JSON.stringify(brief);
+  const prompt=bridge.buildPrompt(brief,{goals:["Make the chorus more memorable"],avoid:["muddy bass"]});
+  assert.match(prompt,/Make the chorus more memorable/);
+  assert.match(prompt,/muddy bass/);
+  assert.equal(JSON.stringify(brief),before);
+});
