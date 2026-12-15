@@ -190,3 +190,67 @@ test("AIMB-15 disabled instruments remain visible in settings but are not mistak
   assert.equal(brief.instrumentSettings.piano.enabled,false);
   assert.match(bridge.buildPrompt(brief),/piano: 1 notes; mix=/);
 });
+
+
+test("AIMB-16 parses JSON proposal payloads without applying them",()=>{
+  const parsed=bridge.parseProposalPayload(JSON.stringify({schemaVersion:1,proposals:[]}));
+  assert.equal(parsed.ok,true);
+  assert.equal(bridge.parseProposalPayload("not json").error,"invalid-json");
+});
+
+test("AIMB-17 accepts a targeted proposal only when its before values match the active snapshot",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  const result=bridge.validateArrangementProposals(brief,{schemaVersion:1,activeArrangement:"B",proposals:[{
+    id:"p1",track:"strings",operation:"modify",target:{noteId:"b-strings"},
+    before:{pitch:72},after:{pitch:71},reason:"resolve clash",expectedEffect:"smoother sustain"
+  }]});
+  assert.equal(result.ok,true);
+  assert.equal(result.proposals.length,1);
+  assert.equal(result.proposals[0].status,"ready");
+  assert.equal(brief.tracks.strings[0].pitch,72);
+});
+
+test("AIMB-18 rejects stale active arrangements and stale before values",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  assert.equal(bridge.validateArrangementProposals(brief,{schemaVersion:1,activeArrangement:"A",proposals:[]}).error,"stale-arrangement");
+  const stale=bridge.validateArrangementProposals(brief,{schemaVersion:1,activeArrangement:"B",proposals:[{
+    track:"strings",operation:"modify",target:{noteId:"b-strings"},before:{pitch:70},after:{pitch:71}
+  }]});
+  assert.equal(stale.ok,false);
+  assert.match(stale.issues[0].reason,/before values do not match/);
+});
+
+test("AIMB-19 rejects unknown tracks, unsupported fields and out-of-range pitches",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  const result=bridge.validateArrangementProposals(brief,{schemaVersion:1,activeArrangement:"B",proposals:[
+    {track:"vocals",operation:"modify",target:{noteId:"x"},before:{pitch:1},after:{pitch:2}},
+    {track:"piano",operation:"add",after:{pitch:200,startBeat:0,durationBeats:1}},
+    {track:"bass",operation:"add",after:{pitch:40,volume:90}}
+  ]});
+  assert.equal(result.ok,false);
+  assert.equal(result.proposals.length,0);
+  assert.equal(result.issues.length,3);
+});
+
+test("AIMB-20 accepts explicit additions and deletions as review-only proposals",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  const result=bridge.validateArrangementProposals(brief,{schemaVersion:1,activeArrangement:"B",proposals:[
+    {id:"add-1",track:"piano",operation:"add",after:{pitch:52,startBeat:12,durationBeats:2,velocity:80}},
+    {id:"del-1",track:"guitar",operation:"delete",target:{noteId:"b-guitar"},before:{pitch:55}}
+  ]});
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.proposals.map(p=>p.operation),["add","delete"]);
+  assert.equal(brief.tracks.piano.length,1);
+  assert.equal(brief.tracks.guitar.length,1);
+});
+
+test("AIMB-21 duplicate target note ids are rejected as ambiguous",()=>{
+  const source=arrangementFixture();
+  source.arrangements.B.tracks.strings.notes.push(note("b-strings",74,9));
+  const brief=bridge.createArrangementBrief(source);
+  const result=bridge.validateArrangementProposals(brief,{schemaVersion:1,activeArrangement:"B",proposals:[{
+    track:"strings",operation:"modify",target:{noteId:"b-strings"},before:{pitch:72},after:{pitch:71}
+  }]});
+  assert.equal(result.ok,false);
+  assert.match(result.issues[0].reason,/ambiguous/);
+});
