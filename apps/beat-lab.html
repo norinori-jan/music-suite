@@ -3316,11 +3316,9 @@ function applyAIMusicProposals(){
           const fresh=Object.assign({},note);if(fresh.velocity!=null){fresh.vel=fresh.velocity;delete fresh.velocity;}return fresh;
         }
         let originalIndex=originals.findIndex(item=>String(item.id||'')===id);
-        const synthetic=id.match(new RegExp('^'+track+'-snapshot-(\\d+)
-<script src="instrument-track-editor.js"></script>
-</body>
-</html>));
-        if(originalIndex<0&&synthetic)originalIndex=Number(synthetic[1])-1;
+        const syntheticPrefix=track+'-snapshot-';
+        const syntheticIndex=id.startsWith(syntheticPrefix)?Number(id.slice(syntheticPrefix.length)):NaN;
+        if(originalIndex<0&&Number.isInteger(syntheticIndex)&&syntheticIndex>0)originalIndex=syntheticIndex-1;
         if(originalIndex<0&&index<originals.length)originalIndex=index;
         const original=originalIndex>=0?originals[originalIndex]:{};
         const mergedNote=Object.assign({},original,note,{id:id||original.id});
@@ -3330,8 +3328,7 @@ function applyAIMusicProposals(){
       currentTracks[track]=Object.assign({},currentTracks[track]||{},{notes:merged});
     });
     // Explicit approval is the save point: register the updated project once.
-    const saved=buildExportData();
-    if(typeof msRegister==='function')msRegister(saved);
+    buildExportData();
     aiProposalReviewState=null;document.getElementById('ai-proposal-apply').disabled=true;
     status.textContent=applied.appliedIds.length+'件を採用しました。元データを残したまま現在のアレンジに反映し、曲一覧へ保存しました。6楽器を再生して聴き比べてください。';
     return true;
