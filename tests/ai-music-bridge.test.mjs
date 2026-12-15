@@ -254,3 +254,15 @@ test("AIMB-21 duplicate target note ids are rejected as ambiguous",()=>{
   assert.equal(result.ok,false);
   assert.match(result.issues[0].reason,/ambiguous/);
 });
+
+
+test("AIMB-22 arrangement prompt requires the exact validated JSON proposal schema",()=>{
+  const prompt=bridge.buildPrompt(bridge.createArrangementBrief(arrangementFixture()));
+  assert.match(prompt,/OUTPUT FORMAT/);
+  assert.match(prompt,/"schemaVersion": 1/);
+  assert.match(prompt,/"activeArrangement": "B"/);
+  assert.match(prompt,/"target": \{/);
+  assert.match(prompt,/EXACT_EXISTING_NOTE_ID/);
+  assert.match(prompt,/Allowed tracks: melody, piano, guitar, bass, strings, drums/);
+  assert.match(prompt,/before must contain the exact current values/);
+});
