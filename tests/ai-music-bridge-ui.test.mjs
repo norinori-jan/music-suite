@@ -31,3 +31,14 @@ test("only the explicit approval handler applies selected proposal IDs", () => {
   assert.match(apply, /querySelectorAll/);
   assert.match(apply, /buildExportData\(\)/);
 });
+
+test("review is invalidated when the pasted AI JSON changes", () => {
+  assert.match(html, /ai-proposal-json.*addEventListener\('input'/s);
+  assert.match(html, /aiProposalReviewState=null;document\.getElementById\('ai-proposal-apply'\)\.disabled=true/);
+});
+
+test("approval rejects any arrangement data changed after preview", () => {
+  assert.match(html, /function aiProposalSnapshotFingerprint\(brief\)/);
+  assert.match(html, /snapshotFingerprint:aiProposalSnapshotFingerprint\(brief\)/);
+  assert.match(html, /aiProposalSnapshotFingerprint\(brief\)!==aiProposalReviewState\.snapshotFingerprint/);
+});
