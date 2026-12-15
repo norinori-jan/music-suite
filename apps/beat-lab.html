@@ -3263,6 +3263,7 @@ async function copyAIMusicBrief(){
 let aiProposalReviewState=null;
 function aiProposalElement(tag,textValue){const el=document.createElement(tag);if(textValue!=null)el.textContent=String(textValue);return el;}
 function aiProposalCurrentBrief(){return window.AIMusicBridge.createArrangementBrief(_buildExportData({readOnly:true}));}
+function aiProposalSnapshotFingerprint(brief){return JSON.stringify({activeArrangement:brief.activeArrangement,tracks:brief.tracks,chords:brief.chords,instrumentSettings:brief.instrumentSettings,project:brief.project});}
 function previewAIMusicProposals(){
   const status=document.getElementById('ai-proposal-status');
   const panel=document.getElementById('ai-proposal-review');
@@ -3279,7 +3280,7 @@ function previewAIMusicProposals(){
       return false;
     }
     if(!review.rows.length){status.textContent='有効な改善提案はありません。元の曲は変更されていません。';return true;}
-    aiProposalReviewState={payload:raw,activeArrangement:review.activeArrangement,rows:review.rows};
+    aiProposalReviewState={payload:raw,activeArrangement:review.activeArrangement,snapshotFingerprint:aiProposalSnapshotFingerprint(brief),rows:review.rows};
     review.rows.forEach((row,index)=>{
       const card=aiProposalElement('div');card.style.cssText='padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--s1)';
       const label=aiProposalElement('label');label.style.cssText='display:flex;gap:8px;align-items:flex-start;cursor:pointer';
@@ -3304,6 +3305,7 @@ function applyAIMusicProposals(){
     const active=APP.activeDrumVariant||'A';
     if(active!==aiProposalReviewState.activeArrangement)throw new Error('アレンジが切り替わりました。新しい依頼文で提案を作り直してください。');
     const brief=aiProposalCurrentBrief();
+    if(aiProposalSnapshotFingerprint(brief)!==aiProposalReviewState.snapshotFingerprint)throw new Error('プレビュー後に曲データが変更されました。最新データで提案を検証し直してください。');
     const applied=window.AIMusicBridge.applyApprovedProposals(brief,aiProposalReviewState.payload,approved);
     if(!applied.ok)throw new Error('最新データとの照合に失敗しました。提案を再検証してください。');
     if(!APP.arrangements||!APP.arrangements[active]||!APP.arrangements[active].tracks)throw new Error('現在のアレンジスナップショットがありません。');
@@ -3334,6 +3336,7 @@ function applyAIMusicProposals(){
     return true;
   }catch(error){status.textContent='反映できませんでした: '+String(error&&error.message||error);return false;}
 }
+document.getElementById('ai-proposal-json')?.addEventListener('input',()=>{aiProposalReviewState=null;document.getElementById('ai-proposal-apply').disabled=true;document.getElementById('ai-proposal-review').replaceChildren();document.getElementById('ai-proposal-status').textContent='AI回答が変更されました。もう一度「提案を検証・比較」してください。';});
 document.getElementById('ai-proposal-preview')?.addEventListener('click',previewAIMusicProposals);
 document.getElementById('ai-proposal-apply')?.addEventListener('click',applyAIMusicProposals);
 
