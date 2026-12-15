@@ -328,6 +328,17 @@ body{padding-bottom:env(safe-area-inset-bottom)}
     <button class="btn" type="button" onclick="document.getElementById('ai-brief-panel').style.display='none'">閉じる</button>
   </div>
   <textarea id="ai-brief-text" readonly spellcheck="false" aria-label="AI編曲依頼文" style="width:100%;min-height:260px;box-sizing:border-box;background:var(--s1);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:10px;font:12px/1.5 monospace"></textarea>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
+    <strong>AIからの改善提案</strong>
+    <span style="font-size:12px;color:var(--mu)">ChatGPTのJSON回答を貼り付け、内容を確認してから個別に採用します。</span>
+  </div>
+  <textarea id="ai-proposal-json" spellcheck="false" aria-label="AI改善提案JSON" placeholder='{"schemaVersion":1,"activeArrangement":"A","proposals":[]}' style="width:100%;min-height:150px;box-sizing:border-box;margin-top:8px;background:var(--s1);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:10px;font:12px/1.5 monospace"></textarea>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+    <button class="btn" type="button" id="ai-proposal-preview">提案を検証・比較</button>
+    <button class="btn pri" type="button" id="ai-proposal-apply" disabled>チェックした提案を採用</button>
+  </div>
+  <div id="ai-proposal-status" role="status" aria-live="polite" style="margin-top:8px;color:var(--mu);font-size:12px">AIの回答を貼り付けて「提案を検証・比較」を押してください。採用するまで曲は変更されません。</div>
+  <div id="ai-proposal-review" style="display:grid;gap:8px;margin-top:8px"></div>
 </section>
 <div id="variationbar" style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 12px;background:var(--s2);border-bottom:1px solid var(--bd);font-size:10px">
   <strong style="color:var(--acc)">🎚 MY RHYTHMS</strong>
@@ -3248,6 +3259,87 @@ async function copyAIMusicBrief(){
   if(status)status.textContent='依頼文を選択しました。Ctrl+Cでコピーしてください。';
   return false;
 }
+
+let aiProposalReviewState=null;
+function aiProposalElement(tag,textValue){const el=document.createElement(tag);if(textValue!=null)el.textContent=String(textValue);return el;}
+function aiProposalCurrentBrief(){return window.AIMusicBridge.createArrangementBrief(_buildExportData({readOnly:true}));}
+function previewAIMusicProposals(){
+  const status=document.getElementById('ai-proposal-status');
+  const panel=document.getElementById('ai-proposal-review');
+  const apply=document.getElementById('ai-proposal-apply');
+  const raw=document.getElementById('ai-proposal-json')?.value||'';
+  if(!window.AIMusicBridge){status.textContent='AI連携モジュールが読み込まれていません。';return false;}
+  try{
+    const brief=aiProposalCurrentBrief();
+    const review=window.AIMusicBridge.createProposalReview(brief,raw);
+    panel.replaceChildren();aiProposalReviewState=null;apply.disabled=true;
+    if(!review.ok){
+      const parsed=window.AIMusicBridge.parseProposalPayload(raw);
+      status.textContent=parsed.ok?(review.error||'提案を検証できませんでした')+': '+(review.issues||[]).map(x=>'#'+(x.index+1)+' '+x.reason).join(' / '):parsed.message;
+      return false;
+    }
+    if(!review.rows.length){status.textContent='有効な改善提案はありません。元の曲は変更されていません。';return true;}
+    aiProposalReviewState={payload:raw,activeArrangement:review.activeArrangement,rows:review.rows};
+    review.rows.forEach((row,index)=>{
+      const card=aiProposalElement('div');card.style.cssText='padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--s1)';
+      const label=aiProposalElement('label');label.style.cssText='display:flex;gap:8px;align-items:flex-start;cursor:pointer';
+      const check=aiProposalElement('input');check.type='checkbox';check.dataset.proposalId=row.id;check.style.marginTop='3px';
+      const body=aiProposalElement('div');body.style.cssText='min-width:0;flex:1';
+      const title=aiProposalElement('strong',(index+1)+'. '+row.track.toUpperCase()+' · '+row.operation+' · '+(row.target.noteId||'新規音符'));body.appendChild(title);
+      const values=aiProposalElement('div','現在: '+JSON.stringify(row.before||'(なし)')+' → 提案: '+JSON.stringify(row.after||'(削除)'));values.style.cssText='font:12px/1.5 monospace;overflow-wrap:anywhere;margin-top:5px';body.appendChild(values);
+      if(row.reason){const reason=aiProposalElement('div','理由: '+row.reason);reason.style.cssText='font-size:12px;margin-top:5px';body.appendChild(reason);}
+      if(row.expectedEffect){const effect=aiProposalElement('div','期待する聴感: '+row.expectedEffect);effect.style.cssText='font-size:12px;color:var(--mu);margin-top:3px';body.appendChild(effect);}
+      label.append(check,body);card.appendChild(label);panel.appendChild(card);
+    });
+    apply.disabled=false;status.textContent=review.rows.length+'件の提案を検証しました。採用する項目だけチェックしてください。まだ曲データは変更されていません。';return true;
+  }catch(error){panel.replaceChildren();aiProposalReviewState=null;apply.disabled=true;status.textContent='検証エラー: '+String(error&&error.message||error);return false;}
+}
+function applyAIMusicProposals(){
+  const status=document.getElementById('ai-proposal-status');
+  if(!aiProposalReviewState){status.textContent='先にAI提案を検証してください。';return false;}
+  const panel=document.getElementById('ai-proposal-review');
+  const approved=[...panel.querySelectorAll('input[type="checkbox"][data-proposal-id]:checked')].map(el=>el.dataset.proposalId);
+  if(!approved.length){status.textContent='採用する提案にチェックを入れてください。';return false;}
+  try{
+    const active=APP.activeDrumVariant||'A';
+    if(active!==aiProposalReviewState.activeArrangement)throw new Error('アレンジが切り替わりました。新しい依頼文で提案を作り直してください。');
+    const brief=aiProposalCurrentBrief();
+    const applied=window.AIMusicBridge.applyApprovedProposals(brief,aiProposalReviewState.payload,approved);
+    if(!applied.ok)throw new Error('最新データとの照合に失敗しました。提案を再検証してください。');
+    if(!APP.arrangements||!APP.arrangements[active]||!APP.arrangements[active].tracks)throw new Error('現在のアレンジスナップショットがありません。');
+    const currentTracks=APP.arrangements[active].tracks;
+    window.AIMusicBridge.tracks.forEach(track=>{
+      const originals=Array.isArray(currentTracks[track]?.notes)?currentTracks[track].notes:[];
+      const merged=applied.tracks[track].map((note,index)=>{
+        const id=String(note.id||'');
+        if(id.startsWith('ai-')){
+          const fresh=Object.assign({},note);if(fresh.velocity!=null){fresh.vel=fresh.velocity;delete fresh.velocity;}return fresh;
+        }
+        let originalIndex=originals.findIndex(item=>String(item.id||'')===id);
+        const synthetic=id.match(new RegExp('^'+track+'-snapshot-(\\d+)
+<script src="instrument-track-editor.js"></script>
+</body>
+</html>));
+        if(originalIndex<0&&synthetic)originalIndex=Number(synthetic[1])-1;
+        if(originalIndex<0&&index<originals.length)originalIndex=index;
+        const original=originalIndex>=0?originals[originalIndex]:{};
+        const mergedNote=Object.assign({},original,note,{id:id||original.id});
+        if(note.velocity!=null){mergedNote.vel=note.velocity;delete mergedNote.velocity;}
+        return mergedNote;
+      });
+      currentTracks[track]=Object.assign({},currentTracks[track]||{},{notes:merged});
+    });
+    // Explicit approval is the save point: register the updated project once.
+    const saved=buildExportData();
+    if(typeof msRegister==='function')msRegister(saved);
+    aiProposalReviewState=null;document.getElementById('ai-proposal-apply').disabled=true;
+    status.textContent=applied.appliedIds.length+'件を採用しました。元データを残したまま現在のアレンジに反映し、曲一覧へ保存しました。6楽器を再生して聴き比べてください。';
+    return true;
+  }catch(error){status.textContent='反映できませんでした: '+String(error&&error.message||error);return false;}
+}
+document.getElementById('ai-proposal-preview')?.addEventListener('click',previewAIMusicProposals);
+document.getElementById('ai-proposal-apply')?.addEventListener('click',applyAIMusicProposals);
+
 </script>
 <script src="instrument-track-editor.js"></script>
 </body>
