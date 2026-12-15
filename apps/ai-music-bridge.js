@@ -127,7 +127,14 @@
       if (!hasSnapshotTrack && track === "melody" && !notes.length) {
         notes = asArray(source.melody && source.melody.notes);
       }
-      tracks[track] = notes.map(copyNote);
+      tracks[track] = notes.map((note, index) => {
+        const copied = copyNote(note);
+        // Older generated accompaniment events often have no persistent IDs.
+        // Give the exported snapshot a deterministic, non-mutating address so
+        // AI can target an exact event in this exact snapshot.
+        if (!copied.id) copied.id = track + "-snapshot-" + (index + 1);
+        return copied;
+      });
     });
     return { source, activeId, arrangement, tracks };
   }
