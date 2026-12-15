@@ -314,3 +314,26 @@ test("AIMB-25 refuses duplicate proposal ids and multiple edits to one note",()=
   assert.equal(duplicateTarget.ok,false);
   assert.match(duplicateTarget.issues[0].reason,/multiple proposals target/);
 });
+
+
+test("AIMB-26 gives legacy generated notes stable snapshot-only ids without mutating source",()=>{
+  const source=arrangementFixture();
+  const legacy=source.arrangements.B.tracks.strings.notes[0];
+  delete legacy.id;
+  const before=JSON.stringify(source);
+  const brief=bridge.createArrangementBrief(source);
+  assert.equal(brief.tracks.strings[0].id,"strings-snapshot-1");
+  assert.equal(JSON.stringify(source),before);
+});
+
+test("AIMB-27 snapshot ids can safely target a generated accompaniment note",()=>{
+  const source=arrangementFixture();
+  delete source.arrangements.B.tracks.strings.notes[0].id;
+  const brief=bridge.createArrangementBrief(source);
+  const result=bridge.validateArrangementProposals(brief,{schemaVersion:1,activeArrangement:"B",proposals:[{
+    id:"legacy-note-fix",track:"strings",operation:"modify",target:{noteId:"strings-snapshot-1"},
+    before:{pitch:72},after:{pitch:71}
+  }]});
+  assert.equal(result.ok,true);
+  assert.equal(result.proposals[0].target.noteId,"strings-snapshot-1");
+});
