@@ -2769,7 +2769,8 @@ function exportMIDI(){
 // EXPORT — JSON (for iCloud / score-editor-v2 import)
 // ════════════════════════════════════════════════════════
 function buildExportData(){ const d=_buildExportData(); try{msRegister(d)}catch(e){} return d; }
-function _buildExportData(options={}){
+function _buildExportData(){
+  const options=arguments[0]||{};
   const readOnly=options&&options.readOnly===true;
   const base=window.__compositionBaseProject||{};
   const stepsPerBeat=APP.div/4,beatPerStep=1/stepsPerBeat,notes=[];
@@ -2777,9 +2778,12 @@ function _buildExportData(options={}){
   const activeVariant=APP.activeDrumVariant||'A';
   if(!readOnly)ensureArrangementTrackSnapshots(false);
   // AI export must observe the active snapshot without synchronizing or repairing it.
-  const activeTracks=readOnly
-    ?(APP.arrangements?.[activeVariant]?.tracks||{})
-    :syncActiveArrangementTrackSnapshot().tracks;
+  let activeTracks;
+  if(readOnly){
+    activeTracks=APP.arrangements?.[activeVariant]?.tracks||{};
+  }else{
+    activeTracks=syncActiveArrangementTrackSnapshot().tracks;
+  }
   const bassForExport=activeTracks.bass?.notes||[];
   const stringsForExport=activeTracks.strings?.notes||[];
   const pianoForExport=activeTracks.piano?.notes||[];
