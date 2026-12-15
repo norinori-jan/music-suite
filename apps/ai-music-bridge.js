@@ -290,7 +290,23 @@
       ]),
       "",
       "Return proposals only, not a claim that the project has been edited. For each proposal include target track, bar/beat or note id, current value, suggested value, musical reason, and expected audible effect.",
-      "If a requested change conflicts with a preservation rule, explain the conflict and ask before changing the protected material."
+      "If a requested change conflicts with a preservation rule, explain the conflict and ask before changing the protected material.",
+      "",
+      "OUTPUT FORMAT — return exactly one valid JSON object and no Markdown fences or surrounding commentary:",
+      JSON.stringify({
+        schemaVersion: 1,
+        activeArrangement: text(data.activeArrangement || "A"),
+        proposals: [{
+          id: "proposal-001", track: "strings", operation: "modify",
+          target: { noteId: "EXACT_EXISTING_NOTE_ID" },
+          before: { pitch: 72 }, after: { pitch: 71 },
+          reason: "musical reason", expectedEffect: "audible result"
+        }]
+      }, null, 2),
+      "Allowed tracks: melody, piano, guitar, bass, strings, drums. Allowed operations: modify, delete, add.",
+      "Allowed note fields: pitch (integer 0-127), startBeat (0-4096), durationBeats (>0-256), velocity (0-127).",
+      "For modify/delete, target.noteId must exactly match an existing note id and before must contain the exact current values. For add, omit target and before.",
+      "Do not invent note ids. If no safe exact target is available, return an empty proposals array and explain the limitation outside the JSON only if explicitly requested."
     );
     return lines.join("\n");
   }
