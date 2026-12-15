@@ -2769,13 +2769,17 @@ function exportMIDI(){
 // EXPORT — JSON (for iCloud / score-editor-v2 import)
 // ════════════════════════════════════════════════════════
 function buildExportData(){ const d=_buildExportData(); try{msRegister(d)}catch(e){} return d; }
-function _buildExportData(){
+function _buildExportData(options={}){
+  const readOnly=options&&options.readOnly===true;
   const base=window.__compositionBaseProject||{};
   const stepsPerBeat=APP.div/4,beatPerStep=1/stepsPerBeat,notes=[];
-  const sections=Array.isArray(APP.sections)?APP.sections:[];
+  const sections=Array.isArray(APP.sections)?(readOnly?cloneRhythmData(APP.sections):APP.sections):[];
   const activeVariant=APP.activeDrumVariant||'A';
-  ensureArrangementTrackSnapshots(false);
-  const activeTracks=syncActiveArrangementTrackSnapshot().tracks;
+  if(!readOnly)ensureArrangementTrackSnapshots(false);
+  // AI export must observe the active snapshot without synchronizing or repairing it.
+  const activeTracks=readOnly
+    ?(APP.arrangements?.[activeVariant]?.tracks||{})
+    :syncActiveArrangementTrackSnapshot().tracks;
   const bassForExport=activeTracks.bass?.notes||[];
   const stringsForExport=activeTracks.strings?.notes||[];
   const pianoForExport=activeTracks.piano?.notes||[];
@@ -2787,7 +2791,7 @@ function _buildExportData(){
   }else if(sections.length){
     const active=sections.find(x=>x.id===APP.activeSectionId);
     if(active)active.pattern=cloneRhythmData(APP.pattern);
-    if(APP.drumVariants&&APP.activeDrumVariant&&APP.drumVariants[APP.activeDrumVariant])APP.drumVariants[APP.activeDrumVariant].sections=cloneRhythmData(sections);
+    if(!readOnly&&APP.drumVariants&&APP.activeDrumVariant&&APP.drumVariants[APP.activeDrumVariant])APP.drumVariants[APP.activeDrumVariant].sections=cloneRhythmData(sections);
     sections.forEach(section=>{const start=(section.startBar-1)*APP.timeSig*stepsPerBeat,len=(section.endBar-section.startBar+1)*APP.timeSig*stepsPerBeat;
       for(let local=0;local<len;local++)ROWS.forEach(row=>{const vel=section.pattern?.[pk(row.id,local)];if(vel)notes.push({pitch:row.pitch,startBeat:+((start+local)*beatPerStep).toFixed(4),durationBeats:+(beatPerStep*.9).toFixed(4),vel:Math.round(40+vel*87),section:section.id});});
     });
@@ -2808,7 +2812,7 @@ function _buildExportData(){
     guitar: {notes:cloneRhythmData(guitarForExport)},
     melody: base.melody||{notes:[]},
     drums: { notes },
-    arrangement: sections.length?{version:1,bars:APP.bars,effects:cloneRhythmData(ensureArrangementEffects()),sections:sections.map(x=>({id:x.id,label:x.label,startBar:x.startBar,endBar:x.endBar,pattern:cloneRhythmData(x.pattern),effects:cloneRhythmData(x.effects||{})}))}:base.arrangement||null,
+    arrangement: sections.length?{version:1,bars:APP.bars,effects:cloneRhythmData(readOnly?(APP.arrangementEffects||{}):ensureArrangementEffects()),sections:sections.map(x=>({id:x.id,label:x.label,startBar:x.startBar,endBar:x.endBar,pattern:cloneRhythmData(x.pattern),effects:cloneRhythmData(x.effects||{})}))}:base.arrangement||null,
     drumVariants:APP.drumVariants?cloneRhythmData(APP.drumVariants):base.drumVariants||null,
     activeDrumVariant:APP.activeDrumVariant||base.activeDrumVariant||null,
     activeArrangement:activeVariant,
@@ -3212,7 +3216,7 @@ function generateAIMusicBrief(){
     return false;
   }
   try{
-    const project=_buildExportData();
+    const project=_buildExportData({readOnly:true});
     const brief=window.AIMusicBridge.createArrangementBrief(project);
     const prompt=window.AIMusicBridge.buildPrompt(brief);
     if(output)output.value=prompt;
