@@ -345,7 +345,7 @@
       return { ok: false, error: "stale-arrangement", message: "The active arrangement has changed. Export a fresh brief before reviewing these proposals.", proposals: [], issues: [] };
     }
 
-    const accepted = [], issues = [];
+    const accepted = [], issues = [], seenProposalIds = new Set(), seenTargets = new Set();
     const validNumber = (field, value) => {
       if (!Number.isFinite(Number(value))) return false;
       const n = Number(value);
@@ -360,6 +360,9 @@
     payload.proposals.forEach((raw, index) => {
       const reject = reason => issues.push({ index, id: text(raw && raw.id), reason });
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) return reject("proposal must be an object");
+      const proposalId = text(raw.id);
+      if (proposalId && seenProposalIds.has(proposalId)) return reject("duplicate proposal id");
+      if (proposalId) seenProposalIds.add(proposalId);
       const track = text(raw.track);
       if (!TRACKS.includes(track)) return reject("unknown track");
       const operation = text(raw.operation);
@@ -382,6 +385,9 @@
         const matches = notes.filter(note => text(note.id) === targetId);
         if (matches.length !== 1) return reject(matches.length ? "target note id is ambiguous" : "target note no longer exists");
         target = matches[0];
+        const targetKey = track + ":" + targetId;
+        if (seenTargets.has(targetKey)) return reject("multiple proposals target the same note; split them into one proposal");
+        seenTargets.add(targetKey);
         const before = raw.before;
         if (!before || typeof before !== "object" || Array.isArray(before)) return reject("before values are required");
         const beforeFields = Object.keys(before);
@@ -389,6 +395,7 @@
         if (beforeFields.some(field => !sameValue(target[field], before[field]))) return reject("before values do not match the current note; refresh the AI brief");
       }
       if (operation === "add" && fields.some(field => !["pitch", "startBeat", "durationBeats", "velocity"].includes(field))) return reject("new note contains unsupported fields");
+      if (operation === "add" && raw.target != null) return reject("add proposals must not specify a target");
       accepted.push({
         id: text(raw.id) || "proposal-" + (index + 1), track, operation,
         target: operation === "add" ? {} : { noteId: targetId },
@@ -401,7 +408,54 @@
     return { ok: issues.length === 0, proposals: accepted, issues, activeArrangement: text(brief.activeArrangement) };
   }
 
-  const api = { createCanvasBrief, createArrangementBrief, buildPrompt, parseProposalPayload, validateArrangementProposals, tracks: TRACKS.slice() };
+
+
+  function createProposalReview(brief, input) {
+    const validation = validateArrangementProposals(brief, input);
+    if (!validation.ok) return { ok: false, issues: validation.issues, error: validation.error, rows: [] };
+    const rows = validation.proposals.map(proposal => {
+      const current = proposal.operation === "add" ? null : asArray(brief.tracks[proposal.track]).find(note => text(note.id) === proposal.target.noteId);
+      return {
+        id: proposal.id, track: proposal.track, operation: proposal.operation,
+        target: proposal.target, before: proposal.before,
+        current: current ? copyNote(current) : null,
+        after: proposal.after, reason: proposal.reason, expectedEffect: proposal.expectedEffect,
+        status: "pending"
+      };
+    });
+    return { ok: true, activeArrangement: validation.activeArrangement, rows, issues: [] };
+  }
+
+  // Produce a new track snapshot; never mutate the supplied brief or source project.
+  // Only proposal IDs explicitly listed in approvedIds are applied.
+  function applyApprovedProposals(brief, input, approvedIds) {
+    const validation = validateArrangementProposals(brief, input);
+    if (!validation.ok) return { ok: false, error: validation.error || "invalid-proposals", issues: validation.issues || [], appliedIds: [], tracks: null };
+    const approved = new Set(asArray(approvedIds).map(text));
+    const selected = validation.proposals.filter(proposal => approved.has(proposal.id));
+    const tracks = {};
+    TRACKS.forEach(track => { tracks[track] = asArray(brief.tracks[track]).map(copyNote); });
+    const appliedIds = [];
+    for (const proposal of selected) {
+      const notes = tracks[proposal.track];
+      if (proposal.operation === "add") {
+        const noteId = "ai-" + proposal.id;
+        if (notes.some(note => text(note.id) === noteId)) {
+          return { ok: false, error: "generated-note-id-conflict", issues: [{ id: proposal.id, reason: "generated note id already exists" }], appliedIds: [], tracks: null };
+        }
+        notes.push({ id: noteId, ...proposal.after });
+      } else {
+        const index = notes.findIndex(note => text(note.id) === proposal.target.noteId);
+        if (index < 0) return { ok: false, error: "stale-target", issues: [{ id: proposal.id, reason: "target note disappeared" }], appliedIds: [], tracks: null };
+        if (proposal.operation === "delete") notes.splice(index, 1);
+        else notes[index] = { ...notes[index], ...proposal.after };
+      }
+      appliedIds.push(proposal.id);
+    }
+    return { ok: true, activeArrangement: validation.activeArrangement, appliedIds, rejectedIds: validation.proposals.filter(p => !approved.has(p.id)).map(p => p.id), tracks };
+  }
+
+  const api = { createCanvasBrief, createArrangementBrief, buildPrompt, parseProposalPayload, validateArrangementProposals, createProposalReview, applyApprovedProposals, tracks: TRACKS.slice() };
   root.AIMusicBridge = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
