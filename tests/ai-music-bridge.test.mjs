@@ -266,3 +266,51 @@ test("AIMB-22 arrangement prompt requires the exact validated JSON proposal sche
   assert.match(prompt,/Allowed tracks: melody, piano, guitar, bass, strings, drums/);
   assert.match(prompt,/before must contain the exact current values/);
 });
+
+
+test("AIMB-23 builds a before/after review without mutating the arrangement",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  const before=JSON.stringify(brief);
+  const review=bridge.createProposalReview(brief,{schemaVersion:1,activeArrangement:"B",proposals:[{
+    id:"review-1",track:"strings",operation:"modify",target:{noteId:"b-strings"},before:{pitch:72},after:{pitch:71},reason:"avoid clash",expectedEffect:"smoother"
+  }]});
+  assert.equal(review.ok,true);
+  assert.equal(review.rows[0].current.pitch,72);
+  assert.equal(review.rows[0].after.pitch,71);
+  assert.equal(review.rows[0].status,"pending");
+  assert.equal(JSON.stringify(brief),before);
+});
+
+test("AIMB-24 applies only explicitly approved proposals to a copied six-track snapshot",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  const before=JSON.stringify(brief);
+  const payload={schemaVersion:1,activeArrangement:"B",proposals:[
+    {id:"change-1",track:"strings",operation:"modify",target:{noteId:"b-strings"},before:{pitch:72},after:{pitch:71}},
+    {id:"add-1",track:"piano",operation:"add",after:{pitch:52,startBeat:12,durationBeats:2,velocity:80}},
+    {id:"delete-1",track:"guitar",operation:"delete",target:{noteId:"b-guitar"},before:{pitch:55}}
+  ]};
+  const result=bridge.applyApprovedProposals(brief,payload,["change-1","add-1"]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.appliedIds,["change-1","add-1"]);
+  assert.deepEqual(result.rejectedIds,["delete-1"]);
+  assert.equal(result.tracks.strings[0].pitch,71);
+  assert.equal(result.tracks.piano.length,2);
+  assert.equal(result.tracks.piano[1].id,"ai-add-1");
+  assert.equal(result.tracks.guitar.length,1);
+  assert.equal(JSON.stringify(brief),before);
+});
+
+test("AIMB-25 refuses duplicate proposal ids and multiple edits to one note",()=>{
+  const brief=bridge.createArrangementBrief(arrangementFixture());
+  const duplicateId=bridge.validateArrangementProposals(brief,{schemaVersion:1,activeArrangement:"B",proposals:[
+    {id:"same",track:"strings",operation:"modify",target:{noteId:"b-strings"},before:{pitch:72},after:{pitch:71}},
+    {id:"same",track:"guitar",operation:"modify",target:{noteId:"b-guitar"},before:{pitch:55},after:{pitch:56}}
+  ]});
+  assert.equal(duplicateId.ok,false);
+  const duplicateTarget=bridge.validateArrangementProposals(brief,{schemaVersion:1,activeArrangement:"B",proposals:[
+    {id:"one",track:"strings",operation:"modify",target:{noteId:"b-strings"},before:{pitch:72},after:{pitch:71}},
+    {id:"two",track:"strings",operation:"modify",target:{noteId:"b-strings"},before:{pitch:72},after:{pitch:70}}
+  ]});
+  assert.equal(duplicateTarget.ok,false);
+  assert.match(duplicateTarget.issues[0].reason,/multiple proposals target/);
+});
