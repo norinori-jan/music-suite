@@ -295,7 +295,97 @@
     return lines.join("\n");
   }
 
-  const api = { createCanvasBrief, createArrangementBrief, buildPrompt, tracks: TRACKS.slice() };
+
+
+  // Validate AI proposals against the exact active arrangement snapshot.
+  // This function is deliberately pure: it never applies or mutates project data.
+  const EDITABLE_NOTE_FIELDS = ["pitch", "startBeat", "durationBeats", "velocity"];
+
+  function parseProposalPayload(input) {
+    if (typeof input === "string") {
+      try { input = JSON.parse(input); }
+      catch (error) { return { ok: false, error: "invalid-json", message: "AI response is not valid JSON." }; }
+    }
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      return { ok: false, error: "invalid-payload", message: "Proposal payload must be an object." };
+    }
+    if (input.schemaVersion !== 1 || !Array.isArray(input.proposals)) {
+      return { ok: false, error: "unsupported-schema", message: "Expected schemaVersion 1 and a proposals array." };
+    }
+    if (input.proposals.length > 100) {
+      return { ok: false, error: "too-many-proposals", message: "At most 100 proposals can be reviewed at once." };
+    }
+    return { ok: true, payload: input };
+  }
+
+  function validateArrangementProposals(brief, input) {
+    const parsed = parseProposalPayload(input);
+    if (!parsed.ok) return { ok: false, error: parsed.error, message: parsed.message, proposals: [], issues: [] };
+    const payload = parsed.payload;
+    if (!brief || brief.source !== "beat-lab" || !brief.tracks) {
+      return { ok: false, error: "invalid-brief", message: "An arrangement brief is required.", proposals: [], issues: [] };
+    }
+    if (payload.activeArrangement != null && text(payload.activeArrangement) !== text(brief.activeArrangement)) {
+      return { ok: false, error: "stale-arrangement", message: "The active arrangement has changed. Export a fresh brief before reviewing these proposals.", proposals: [], issues: [] };
+    }
+
+    const accepted = [], issues = [];
+    const validNumber = (field, value) => {
+      if (!Number.isFinite(Number(value))) return false;
+      const n = Number(value);
+      if (field === "pitch") return Number.isInteger(n) && n >= 0 && n <= 127;
+      if (field === "startBeat") return n >= 0 && n <= 4096;
+      if (field === "durationBeats") return n > 0 && n <= 256;
+      if (field === "velocity") return n >= 0 && n <= 127;
+      return false;
+    };
+    const sameValue = (a, b) => typeof a === "number" && typeof b === "number" ? a === b : a === b;
+
+    payload.proposals.forEach((raw, index) => {
+      const reject = reason => issues.push({ index, id: text(raw && raw.id), reason });
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return reject("proposal must be an object");
+      const track = text(raw.track);
+      if (!TRACKS.includes(track)) return reject("unknown track");
+      const operation = text(raw.operation);
+      if (!["modify", "delete", "add"].includes(operation)) return reject("unsupported operation");
+      if (!raw.after || typeof raw.after !== "object" || Array.isArray(raw.after)) {
+        if (operation !== "delete") return reject("after values are required");
+      }
+      const after = raw.after && typeof raw.after === "object" ? raw.after : {};
+      const fields = Object.keys(after);
+      if (operation !== "delete" && (!fields.length || fields.some(field => !EDITABLE_NOTE_FIELDS.includes(field)))) {
+        return reject("after contains no editable fields or contains unsupported fields");
+      }
+      if (fields.some(field => !validNumber(field, after[field]))) return reject("after contains an out-of-range note value");
+
+      const notes = asArray(brief.tracks[track]);
+      const targetId = text(raw.target && raw.target.noteId);
+      let target = null;
+      if (operation !== "add") {
+        if (!targetId) return reject("target.noteId is required");
+        const matches = notes.filter(note => text(note.id) === targetId);
+        if (matches.length !== 1) return reject(matches.length ? "target note id is ambiguous" : "target note no longer exists");
+        target = matches[0];
+        const before = raw.before;
+        if (!before || typeof before !== "object" || Array.isArray(before)) return reject("before values are required");
+        const beforeFields = Object.keys(before);
+        if (!beforeFields.length || beforeFields.some(field => !EDITABLE_NOTE_FIELDS.includes(field))) return reject("before contains unsupported fields");
+        if (beforeFields.some(field => !sameValue(target[field], before[field]))) return reject("before values do not match the current note; refresh the AI brief");
+      }
+      if (operation === "add" && fields.some(field => !["pitch", "startBeat", "durationBeats", "velocity"].includes(field))) return reject("new note contains unsupported fields");
+      accepted.push({
+        id: text(raw.id) || "proposal-" + (index + 1), track, operation,
+        target: operation === "add" ? {} : { noteId: targetId },
+        before: operation === "add" ? null : Object.fromEntries(Object.keys(raw.before).map(key => [key, raw.before[key]])),
+        after: Object.fromEntries(fields.map(key => [key, Number(after[key])])),
+        reason: text(raw.reason), expectedEffect: text(raw.expectedEffect),
+        status: "ready"
+      });
+    });
+    return { ok: issues.length === 0, proposals: accepted, issues, activeArrangement: text(brief.activeArrangement) };
+  }
+
+  const api = { createCanvasBrief, createArrangementBrief, buildPrompt, parseProposalPayload, validateArrangementProposals, tracks: TRACKS.slice() };
   root.AIMusicBridge = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
