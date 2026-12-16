@@ -120,21 +120,35 @@
       if (voice === "violin" && Number.isFinite(eventVoices.viola)) {
         low = Math.max(low, eventVoices.viola + 3);
       }
-      let fitted = fitPitch(pitch, low, high, previous[voice]);
-
-      if (voice === "violin") {
-        const start = event.startBeat;
-        const end = start + event.durationBeats;
-        const collision = melody.some(m => {
-          const ms = Number(m.startBeat);
-          const me = ms + Number(m.durationBeats ?? m.length ?? .25);
-          return Number.isFinite(ms) && ms < end && me > start &&
-            Number.isFinite(Number(m.pitch)) &&
-            Math.abs(Number(m.pitch) - fitted) <= 4;
-        });
-        if (collision && fitted + 12 <= high) fitted += 12;
-        else if (collision && fitted - 12 >= low) fitted -= 12;
+      // Generate only octave-equivalent chord tones inside this voice's range.
+      // If the register cannot satisfy both voice order and melody clearance,
+      // omit the note rather than forcing a dissonant cluster.
+      if (low > high) return;
+      const candidates = [];
+      for (let octave = -4; octave <= 4; octave++) {
+        const candidate = pitch + octave * 12;
+        if (candidate >= low && candidate <= high) candidates.push(candidate);
       }
+      if (!candidates.length) return;
+      const start = Number(event.startBeat);
+      const end = start + Number(event.durationBeats);
+      const activeMelody = melody.filter(m => {
+        const ms = Number(m.startBeat);
+        const me = ms + Number(m.durationBeats ?? m.length ?? .25);
+        return Number.isFinite(ms) && ms < end && me > start &&
+          Number.isFinite(Number(m.pitch));
+      });
+      const clearCandidates = candidates.filter(candidate =>
+        !activeMelody.some(m => Math.abs(Number(m.pitch) - candidate) <= 2)
+      );
+      if (!clearCandidates.length) return;
+      clearCandidates.sort((a, b) => {
+        const score = value => previous[voice] == null
+          ? Math.abs(value - pitch) + Math.abs(value - (low + high) / 2) * .08
+          : Math.abs(value - previous[voice]) + Math.abs(value - pitch) * .04;
+        return score(a) - score(b);
+      });
+      const fitted = clearCandidates[0];
 
       // Never sustain a chord tone across the next harmony change.
       // The source event may overlap the following event, so clip its usable
