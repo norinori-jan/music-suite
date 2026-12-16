@@ -12,6 +12,32 @@ test("strings identify chord tones by pitch class in an inverted voicing", () =>
   assert.equal(byVoice.violin % 12, 7);
 });
 
+test("all string voices avoid close melody clashes using octave-equivalent chord tones", () => {
+  const melody = [
+    {pitch:40,startBeat:0,durationBeats:4},
+    {pitch:56,startBeat:0,durationBeats:4},
+    {pitch:71,startBeat:0,durationBeats:4}
+  ];
+  const chords = [{
+    startBeat:0,durationBeats:4,pitches:[52,56,59],
+    rootPitchClass:4,thirdPitchClass:8,fifthPitchClass:11
+  }];
+  const notes = StringsEngine.generate({chords,bars:1,timeSig:4,variant:"A",melody});
+  assert.ok(notes.length > 0);
+  for (const note of notes) {
+    assert.ok(
+      melody.every(m => Math.abs(m.pitch-note.pitch) > 2),
+      note.voice+" clashes with melody: "+JSON.stringify(note)
+    );
+    assert.ok(chords[0].pitches.some(p => ((p-note.pitch)%12+12)%12===0),
+      note.voice+" must remain a chord tone");
+  }
+  const byVoice = Object.fromEntries(notes.map(note=>[note.voice,note.pitch]));
+  assert.ok(byVoice.cello > 40, "cello should move to a clear octave");
+  assert.ok(byVoice.viola > 56, "viola should move to a clear octave");
+  assert.ok(byVoice.violin > 71, "violin should move to a clear octave");
+});
+
 test("strings release before the next chord even when source events overlap", () => {
   const chords = [
     {startBeat:0,durationBeats:4,pitches:[60,64,67],rootPitchClass:0,thirdPitchClass:4,fifthPitchClass:7},
