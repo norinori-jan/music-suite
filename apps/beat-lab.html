@@ -3263,7 +3263,7 @@ async function copyAIMusicBrief(){
 let aiProposalReviewState=null;
 function aiProposalElement(tag,textValue){const el=document.createElement(tag);if(textValue!=null)el.textContent=String(textValue);return el;}
 function aiProposalCurrentBrief(){return window.AIMusicBridge.createArrangementBrief(_buildExportData({readOnly:true}));}
-function aiProposalSnapshotFingerprint(brief){return JSON.stringify({activeArrangement:brief.activeArrangement,tracks:brief.tracks,chords:brief.chords,instrumentSettings:brief.instrumentSettings,project:brief.project});}
+function aiProposalSnapshotFingerprint(brief){return JSON.stringify({activeArrangement:brief.activeArrangement,tracks:brief.tracks,chords:brief.chords,instrumentSettings:brief.instrumentSettings,project:brief.project,lyrics:brief.lyrics,structure:brief.structure});}
 function previewAIMusicProposals(){
   const status=document.getElementById('ai-proposal-status');
   const panel=document.getElementById('ai-proposal-review');

@@ -41,4 +41,5 @@ test("approval rejects any arrangement data changed after preview", () => {
   assert.match(html, /function aiProposalSnapshotFingerprint\(brief\)/);
   assert.match(html, /snapshotFingerprint:aiProposalSnapshotFingerprint\(brief\)/);
   assert.match(html, /aiProposalSnapshotFingerprint\(brief\)!==aiProposalReviewState\.snapshotFingerprint/);
+  assert.match(html, /instrumentSettings:brief\.instrumentSettings,project:brief\.project,lyrics:brief\.lyrics,structure:brief\.structure/);
 });
