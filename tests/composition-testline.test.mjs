@@ -1644,6 +1644,16 @@ test("TL-96 lyric-aware accompaniment, bass pickups and pre-chorus transition ar
   const result=respond(events,melody,2,4,"A");
   assert.ok(result.piano.every(event=>!event.pitches.some(p=>[60,64].includes(p))),"piano must leave the melody's active pitches clear");
   assert.equal(result.guitar.filter(event=>!event.response).length,0,"guitar must avoid close unison/interval collisions while melody is active");
+  const partialChord=respond(
+    {piano:[],guitar:[{startBeat:0,pitches:[67,72],durationBeats:1,velocity:.5}]},
+    [{pitch:60,startBeat:0,durationBeats:1}],
+    1,4,"A"
+  );
+  assert.deepEqual(
+    partialChord.guitar.map(event=>event.pitches),
+    [[72]],
+    "guitar must remove only the colliding pitch and preserve safe chord tones"
+  );
   const responses=result.guitar.filter(event=>event.response);
   assert.ok(responses.length>=1,"a sufficiently long lyric/melody rest must receive an instrumental response");
   assert.ok(responses.every(event=>event.startBeat>=1&&event.startBeat<2),"response must sit inside a real melody rest");
