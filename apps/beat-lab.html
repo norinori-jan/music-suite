@@ -1765,10 +1765,13 @@ function applyMelodyResponsiveAccompaniment(events,melodyNotes,bars,timeSig=4,va
     const pitches=(event.pitches||[]).filter(p=>!active.some(n=>Math.abs(n.pitch-p)<=2));
     return {...event,pitches};
   }).filter(event=>event.pitches.length);
-  const guitar=(events.guitar||[]).filter(event=>{
+  const guitar=(events.guitar||[]).map(event=>{
     const active=overlaps(event.startBeat,event.startBeat+event.durationBeats);
-    return !active.some(n=>(event.pitches||[]).some(p=>Math.abs(n.pitch-p)<=7));
-  });
+    // Keep safe chord tones instead of dropping the entire guitar event when
+    // only one pitch conflicts with the lead vocal.
+    const pitches=(event.pitches||[]).filter(p=>!active.some(n=>Math.abs(n.pitch-p)<=7));
+    return {...event,pitches};
+  }).filter(event=>event.pitches.length);
   const responses=[];
   let cursor=0;
   for(let i=0;i<=notes.length;i++){
