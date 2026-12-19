@@ -1138,6 +1138,14 @@ test("TL-70 piano and guitar accompaniment creates genuinely different A B C cho
   const a=helpers.getPlayableChordEvents(project,4,4,"A");
   const b=helpers.getPlayableChordEvents(project,4,4,"B");
   const c=helpers.getPlayableChordEvents(project,4,4,"C");
+  for(const [variant,events] of [["A",a],["B",b],["C",c]]){
+    const firstChordPiano=events.piano.filter(event=>event.startBeat<4);
+    const firstChordGuitar=events.guitar.filter(event=>event.startBeat<4);
+    assert.ok(firstChordPiano.length&&firstChordGuitar.length,variant+" must retain both roles in the opening chord");
+    const pianoTop=Math.max(...firstChordPiano.flatMap(event=>event.pitches));
+    const guitarBottom=Math.min(...firstChordGuitar.flatMap(event=>event.pitches));
+    assert.ok(guitarBottom>pianoTop,variant+" guitar should occupy a higher register than the piano foundation");
+  }
   const sig=x=>JSON.stringify({p:x.piano.map(e=>[e.startBeat,e.pitches,e.durationBeats]),g:x.guitar.map(e=>[e.startBeat,e.pitches])});
   assert.notEqual(sig(a),sig(b),"A and B chord accompaniment must differ in voicing and density");
   assert.notEqual(sig(a),sig(c),"A and C chord accompaniment must differ in rhythmic articulation");
